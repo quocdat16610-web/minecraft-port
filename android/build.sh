@@ -21,6 +21,8 @@ CORE=build/crossplay-core-arm64
 python3 $T/mkapk.py build/classes.dex build/ic_launcher.png build/unsigned.apk "$CORE"
 
 KS=${KEYSTORE:-crossplay-release.p12}
+# Mật khẩu khoá ký: biến KEYSTORE_PASS (CI dùng secret) hoặc file android/keystore.pass (không commit)
+if [ -z "${KEYSTORE_PASS:-}" ] && [ -f keystore.pass ]; then KEYSTORE_PASS=$(tr -d '\r\n' < keystore.pass); fi
 PW=${KEYSTORE_PASS:-crossplay}
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -storetype PKCS12 -keystore "$KS" -storepass "$PW" -alias crossplay \

@@ -3,3 +3,4 @@ dist/
 CrossplayHost-data/
 android/build/
 android/*.p12
+android/keystore.pass
