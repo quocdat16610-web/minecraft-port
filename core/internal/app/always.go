@@ -158,6 +158,16 @@ func (a *App) watchdogLoop() {
 		phase := a.phase
 		a.mu.Unlock()
 		a.updateAwake(phase)
+		// Tự chữa: giao diện nói "chưa mở/lỗi" nhưng server thật sự đang chạy → đồng bộ lại trạng thái
+		if (phase == "idle" || phase == "error") && a.srv.State() == server.Running && !a.cancelled() {
+			a.mu.Lock()
+			if a.phase == "idle" || a.phase == "error" {
+				a.phase, a.detail, a.errMsg = "running", "", ""
+				a.SrvLog.Addf("[Crossplay] Đồng bộ lại trạng thái: server đang chạy.")
+			}
+			a.mu.Unlock()
+			phase = "running"
+		}
 		if phase != "running" {
 			a.al.mu.Lock()
 			a.al.pingFails = 0

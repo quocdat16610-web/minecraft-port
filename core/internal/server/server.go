@@ -293,6 +293,11 @@ func (s *Server) inspect(line string) bool {
 		delete(s.players, m[1])
 		s.mu.Unlock()
 	}
+	// Minecraft gốc (ServerGamePacketListenerImpl.forceSendPlayerSupportBlocks) ghi dòng này mỗi 10 giây
+	// cho người đang bay/lơ lửng. Chỉ là thông tin, không phải lỗi – ẩn đi cho đỡ rối nhật ký.
+	if strings.Contains(line, "standing on air - force-sending blocks below") {
+		return false
+	}
 	if m := tickRe.FindStringSubmatch(line); m != nil { // lệnh "tick query" của Minecraft gốc/Fabric
 		var ms float64
 		if _, err := fmt.Sscanf(m[1], "%f", &ms); err == nil && ms > 0 {

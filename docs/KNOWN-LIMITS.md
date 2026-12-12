@@ -46,6 +46,10 @@
 - Chỉ nhận khoá khi playit.gg xác nhận được (cần Internet). Hai chương trình dùng chung một khoá sẽ tranh nhau kết nối; phải tắt cái còn lại.
 - Tunnel cũ có địa chỉ trỏ vào cổng khác 25565/19132 thì app chỉ cảnh báo, chưa tự sửa được trên playit.gg.
 
+## Nhật ký server
+- Dòng `Player … standing on air - force-sending blocks below` do **Minecraft gốc** ghi (hàm `forceSendPlayerSupportBlocks`, mỗi 10 giây với người chơi đang bay hoặc lơ lửng). Chỉ là thông tin, không phải lỗi; Crossplay Host ẩn dòng này khỏi nhật ký. Nếu thấy nó lặp lại khi người chơi đứng trên mặt đất kèm dòng `Can't keep up!`, server đang lag: giảm tầm nhìn hoặc tăng RAM.
+- Bấm **Khởi động lại** nhiều lần liên tiếp chỉ có lần đầu được xử lý, các lần trùng bị bỏ qua (có ghi trong log). Lệnh **Mở server** khi server đang tắt dở sẽ bị từ chối; hãy đợi trạng thái về "Chưa mở".
+
 ## Chạy 24/7
 - Chỉ chạy được khi **máy tính bật suốt**. Chạy khi mở Windows dùng khoá Registry `HKCU\...\Run`, nên cần **đăng nhập** Windows (không chạy ở màn hình đăng nhập). Chưa có chế độ Windows Service.
 - Phát hiện treo bằng cách ping status Java (TCP 25565) mỗi 30 giây, hỏng 6 lần liên tiếp mới buộc dừng; **buộc dừng không lưu world** nên có thể mất vài phút dữ liệu gần nhất (Paper tự lưu định kỳ).

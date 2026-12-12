@@ -203,3 +203,13 @@ func TestOfflineUUIDAndWhitelist(t *testing.T) {
 		t.Errorf("sau khi xoá: %+v", l)
 	}
 }
+
+func TestHideVanillaNoise(t *testing.T) {
+	s := New(nil)
+	if s.inspect("[18:52:57] [Server thread/INFO]: Player .TonedSumo912033 standing on air - force-sending blocks below") {
+		t.Error("dòng 'standing on air' phải được ẩn khỏi nhật ký")
+	}
+	if !s.inspect("[18:52:57] [Server thread/INFO]: .TonedSumo912033 joined the game") {
+		t.Error("dòng thường phải giữ lại")
+	}
+}

@@ -88,6 +88,9 @@ type App struct {
 
 	al always
 
+	stopMu    sync.Mutex // tuần tự hoá các lần Tắt
+	restartMu sync.Mutex // chặn hai lần Khởi động lại chồng nhau
+
 	srv    *server.Server
 	inst   *setup.Installer
 	playit *netmode.Playit
@@ -226,6 +229,12 @@ func (a *App) setPhase(p, detail string) {
 }
 
 func (a *App) fail(err error) {
+	// Nếu server thật sự đang chạy (vd. báo lỗi "đang chạy" do hai yêu cầu trùng nhau) thì chỉ ghi log,
+	// không đổi trạng thái sang lỗi kẻo giao diện nói sai về server đang chạy tốt.
+	if st := a.srv.State(); st == server.Running || st == server.Starting {
+		a.SrvLog.Addf("[Crossplay] Bỏ qua: %v (server đang chạy bình thường)", err)
+		return
+	}
 	a.mu.Lock()
 	a.phase, a.errMsg, a.detail = "error", err.Error(), ""
 	a.mu.Unlock()
@@ -389,6 +398,9 @@ func (a *App) prepareAndStart(s Settings) {
 		opts.Env = setup.AndroidJavaEnv(java, a.Base)
 		opts.ExtraFlags = []string{"-Djava.io.tmpdir=" + filepath.Join(a.Base, "tmp")}
 	}
+	for i := 0; i < 60 && a.srv.State() != server.Stopped; i++ { // tiến trình cũ có thể đang tắt nốt
+		time.Sleep(500 * time.Millisecond)
+	}
 	err = a.srv.Start(opts)
 	if err != nil {
 		a.fail(err)
@@ -439,10 +451,26 @@ func (a *App) Stop() {
 	a.stopping = true
 	a.phase, a.detail = "stopping", "Đang lưu world và tắt server…"
 	a.mu.Unlock()
+	a.stopMu.Lock() // hai lần Tắt cùng lúc: lần sau đợi lần trước xong rồi thấy server đã tắt, không đụng gì thêm
+	defer a.stopMu.Unlock()
 	a.srv.Stop(90 * time.Second)
 	a.lan.Set(false, "", 0)
-	a.stopNet()
-	a.setPhase("idle", "")
+	a.mu.Lock()
+	stillStopping := a.phase == "stopping"
+	a.mu.Unlock()
+	if stillStopping { // nếu trong lúc đó đã có lần Mở mới (trạng thái khác) thì không được ghi đè
+		a.stopNet()
+		a.setPhaseIf("stopping", "idle")
+	}
+}
+
+// setPhaseIf chỉ đổi trạng thái nếu đang đúng ở trạng thái "from".
+func (a *App) setPhaseIf(from, to string) {
+	a.mu.Lock()
+	if a.phase == from {
+		a.phase, a.detail, a.pct, a.errMsg = to, "", -1, ""
+	}
+	a.mu.Unlock()
 }
 
 func (a *App) playerLoop() {
@@ -580,9 +608,14 @@ func (a *App) NeedRestart() bool {
 
 // Restart tắt server (lưu world) rồi bật lại.
 func (a *App) Restart() {
+	if !a.restartMu.TryLock() { // bấm Khởi động lại hai lần: bỏ qua lần trùng
+		a.SrvLog.Addf("[Crossplay] Server đang khởi động lại, bỏ qua yêu cầu trùng.")
+		return
+	}
+	defer a.restartMu.Unlock()
 	a.Stop()
 	if err := a.Start(); err != nil {
-		a.fail(err)
+		a.SrvLog.Addf("[Crossplay] Không mở lại được server: %v", err)
 	}
 }
 

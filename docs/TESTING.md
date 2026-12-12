@@ -158,3 +158,10 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 | M3 | Bật chế độ playit và mở server | Dùng đúng tunnel cũ (cùng địa chỉ), không đòi liên kết lại |
 | M4 | Đóng app, mở lại | Không còn khung vàng, vẫn dùng dữ liệu cũ |
 | M5 | Xoá `datadir.txt`, mở lại | Quay về thư mục dữ liệu cạnh exe (trống) và khung vàng lại hiện |
+
+## N. Bấm dồn dập
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| N1 | Khi server đang chạy, bấm ↻ Khởi động lại 3 lần liên tiếp | Server khởi động lại **một** lần, không có dòng `LỖI`, chỉ 1 tiến trình java.exe. Log ghi "bỏ qua yêu cầu trùng" |
+| N2 | Bấm ■ Tắt server rồi ngay lập tức ▶ Mở server | Lệnh Mở bị từ chối cho tới khi server tắt hẳn; trạng thái không bao giờ báo "Lỗi" khi server vẫn chạy |
+| N3 | Bấm Khởi động lại và Mở server cùng lúc | Kết quả cuối là "Đang chạy", đúng một tiến trình |
