@@ -317,6 +317,17 @@ async function upload(){
   if(!r.ok){alert(j.error||'Lỗi tải lên');return}
   if(confirm('Đã tải lên. Khôi phục world này ngay? (server phải đang tắt)'))restore(j.name);else poll();
 }
+async function plFindOld(){
+  const box=$('plOld');box.textContent='Đang tìm…';
+  try{const r=await fetch('/api/playit/existing');const j=await r.json();if(!r.ok)throw new Error(j.error);
+    box.innerHTML=j.found.length?j.found.map(f=>`<div class="addr" style="display:block;margin-top:6px"><code>${esc(f.path)}</code>
+      ${f.valid?`<div>✔ Khoá hợp lệ – ${f.tunnels.length} tunnel${f.tunnels.length?':<br>'+f.tunnels.map(esc).join('<br>'):''}</div>`:`<div style="color:#ff9a9a">✖ ${esc(f.error||'không dùng được')}</div>`}
+      ${f.current?'<span class="pill p-run">đang dùng</span>':(f.valid?`<button class="copy go" onclick="plUsePath('${esc(f.path).replace(/\\/g,'\\\\')}')">Dùng khoá này</button>`:'')}</div>`).join('')
+      :'Không thấy khoá playit nào trên máy này. Hãy dán khoá thủ công, hoặc chép thư mục <code>CrossplayHost-data</code> từ bản cũ sang.'
+  }catch(e){box.textContent=e.message}
+}
+async function plUsePath(path){if(!confirm('Dùng khoá playit này? Tunnel của nó sẽ thay cho liên kết hiện tại.'))return;try{await api('/api/playit/use',{path});toast('Đã dùng lại khoá playit');poll()}catch(e){alert(e.message)}}
+async function plUseSecret(){const secret=val('plSecret');if(!secret)return;try{await api('/api/playit/use',{secret});$('plSecret').value='';toast('Đã dùng lại khoá playit');poll()}catch(e){alert(e.message)}}
 function copy(t){
   // Trang http:// trong LAN không có navigator.clipboard (iPhone, Android) → dùng cách cũ
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast('Đã copy: '+t)).catch(()=>prompt('Copy:',t));return}
@@ -519,6 +530,14 @@ function netPanel(){
       <li>Tunnel 1: loại <b>Minecraft Java (game)</b>, Local Address <code>127.0.0.1</code>, Local Port <code>25565</code>.</li>
       <li>Tunnel 2: loại <b>Minecraft Bedrock (game)</b>, Local Address <code>127.0.0.1</code>, Local Port <code>19132</code>.</li>
       <li>Chọn agent “crossplay-host”, bấm Add. Địa chỉ sẽ tự hiện ở đây sau khoảng 1 phút.</li></ol></div>`;
+    if(p.warnings&&p.warnings.length) h+=p.warnings.map(w=>`<div class="alert a-warn small">⚠ ${esc(w)}</div>`).join('');
+    h+=`<details class="pc-only" style="margin-top:8px"><summary class="small"><b>Đã có tunnel playit cũ? Dùng lại thay vì tạo mới</b></summary>
+      <div class="small mute" style="margin:6px 0">Tunnel gắn với một <b>agent</b> (khoá bí mật). Nếu bạn mở Crossplay Host ở thư mục mới (chưa chép <code>CrossplayHost-data</code> sang) hoặc từng dùng app playit riêng thì sẽ có agent mới và không thấy tunnel cũ. Cách dùng lại:</div>
+      <button onclick="plFindOld()">🔍 Tìm playit cũ trên máy này</button>
+      <div id="plOld" class="small" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:8px"><input id="plSecret" style="flex:1" placeholder="Hoặc dán khoá (secret key) của agent cũ" autocomplete="off"><button onclick="plUseSecret()">Dùng khoá này</button></div>
+      <div class="small mute" style="margin-top:4px">Nếu máy đang chạy app playit riêng bằng cùng khoá, hãy <b>tắt nó</b> trước (mỗi khoá chỉ chạy được ở một nơi).</div>
+    </details>`;
     h+=`<div class="small mute" style="margin-top:6px">Muốn dùng tài khoản playit khác? <a href="#" style="color:var(--blue)" onclick="if(confirm('Bỏ liên kết playit hiện tại?'))act('/api/playit/reset');return false">Liên kết lại</a></div>`;
     return h;
   }

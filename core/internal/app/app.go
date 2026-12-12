@@ -681,3 +681,22 @@ func (a *App) prepareFabric(in *setup.Installer, s Settings, info setup.VersionI
 
 // GameVersion: phiên bản Minecraft của server (đang chạy, hoặc sắp chạy).
 func (a *App) GameVersion() string { return a.PluginGameVersion() }
+
+// PlayitUseSecret dùng lại khoá playit có sẵn (path trong danh sách tìm thấy, hoặc khoá dán vào).
+// Dừng agent đang chạy/đang chờ liên kết, đổi khoá rồi bật lại nếu đang ở chế độ playit.
+func (a *App) PlayitUseSecret(path, secret string) error {
+	a.playit.Stop()
+	var err error
+	if path != "" {
+		err = a.playit.ImportFrom(path)
+	} else {
+		err = a.playit.SetSecret(secret)
+	}
+	a.mu.Lock()
+	mode, running := a.activeNet, a.busy()
+	a.mu.Unlock()
+	if err == nil && mode == "playit" && running {
+		a.playit.Start()
+	}
+	return err
+}

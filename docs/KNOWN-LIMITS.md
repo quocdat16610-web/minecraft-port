@@ -36,6 +36,11 @@
 - **TLauncher:** nút "Cài Fabric cho TLauncher" ghi profile `fabric-loader-…` vào `%APPDATA%\.minecraft\versions` (giống trình cài Fabric chính thức) và "Chép mod" ghi vào `%APPDATA%\.minecraft\mods`. **Chưa thử với TLauncher thật.** Nếu TLauncher của bạn dùng thư mục game khác, hãy chép tay từ file zip. Thêm nữa, TLauncher có thể không hiện phiên bản tự thêm; khi đó cài Fabric bằng trình cài chính thức tại fabricmc.net.
 - Mod chỉ cài ở máy chơi mà server không có (vd. Sodium) vào được server Fabric lẫn Paper. Mod bắt buộc có ở cả hai phía thì người chơi PC thiếu mod sẽ bị từ chối khi vào.
 
+## playit: dùng lại khoá cũ
+- Tìm khoá ở các đường dẫn mặc định (theo mã nguồn playit-agent 2.1.0): `%PROGRAMDATA%\playit_gg`, `%LOCALAPPDATA%\playit_gg`, `%APPDATA%\playit_gg`, và `playit.toml` trong Downloads/Desktop/Documents; Linux/macOS tương tự. Chưa thử trên Windows có playit thật.
+- Chỉ nhận khoá khi playit.gg xác nhận được (cần Internet). Hai chương trình dùng chung một khoá sẽ tranh nhau kết nối; phải tắt cái còn lại.
+- Tunnel cũ có địa chỉ trỏ vào cổng khác 25565/19132 thì app chỉ cảnh báo, chưa tự sửa được trên playit.gg.
+
 ## Chạy 24/7
 - Chỉ chạy được khi **máy tính bật suốt**. Chạy khi mở Windows dùng khoá Registry `HKCU\...\Run`, nên cần **đăng nhập** Windows (không chạy ở màn hình đăng nhập). Chưa có chế độ Windows Service.
 - Phát hiện treo bằng cách ping status Java (TCP 25565) mỗi 30 giây, hỏng 6 lần liên tiếp mới buộc dừng; **buộc dừng không lưu world** nên có thể mất vài phút dữ liệu gần nhất (Paper tự lưu định kỳ).

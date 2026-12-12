@@ -229,6 +229,26 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 		ok(w)
 	}))
 	mux.HandleFunc("/api/playit/link", post(func(w http.ResponseWriter, r *http.Request) { a.PlayitLinkNow(); ok(w) }))
+	mux.HandleFunc("/api/playit/existing", func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))
+			return
+		}
+		writeJSON(w, map[string]any{"found": a.playit.FindExisting()})
+	})
+	mux.HandleFunc("/api/playit/use", post(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))
+			return
+		}
+		var b struct{ Path, Secret string }
+		decode(r, &b)
+		if err := a.PlayitUseSecret(b.Path, b.Secret); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		ok(w)
+	}))
 	mux.HandleFunc("/api/playit/reset", post(func(w http.ResponseWriter, r *http.Request) { a.PlayitReset(); ok(w) }))
 	mux.HandleFunc("/api/direct/check", post(func(w http.ResponseWriter, r *http.Request) { go a.CheckPorts(); ok(w) }))
 	mux.HandleFunc("/api/firewall", post(func(w http.ResponseWriter, r *http.Request) {

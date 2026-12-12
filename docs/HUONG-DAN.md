@@ -38,6 +38,12 @@ Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Mine
 - **Bedrock:** chọn "Bedrock", nhập gamertag Xbox, không cần dấu chấm. Trong game, tên họ có dấu chấm ở đầu, ví dụ `.TenXbox`.
 - **OP / Kick:** dùng ngay trong danh sách người online.
 
+## Dùng lại tunnel playit cũ
+Tunnel của playit gắn với một **agent** (khoá bí mật), không gắn với máy hay file exe. Crossplay Host lưu khoá đó trong `CrossplayHost-data\playit\secret.txt`. Bạn thấy "playit đòi liên kết lại" hoặc không thấy tunnel cũ khi:
+- **Giải nén bản mới sang thư mục khác**: thư mục `CrossplayHost-data` ở chỗ cũ không đi theo. **Chép nguyên thư mục `CrossplayHost-data` cũ sang cạnh `CrossplayHost.exe` mới** (nó chứa cả world, cài đặt và khoá playit). Khi nâng cấp, chỉ cần thay file `CrossplayHost.exe`, đừng xoá thư mục data.
+- **Từng dùng app playit riêng** (hoặc playit cài sẵn trên máy): tunnel đó thuộc agent của app đó. Vào tab Mạng → chế độ playit.gg → mở mục **"Đã có tunnel playit cũ?"** → **🔍 Tìm playit cũ trên máy này** → chọn khoá có tunnel bạn cần → **Dùng khoá này**. Cũng có thể dán khoá (secret key) của agent cũ vào ô bên dưới. Nhớ **tắt app playit cũ** trước, vì mỗi khoá chỉ chạy được ở một nơi.
+- **Tunnel cũ trỏ sai cổng**: app sẽ cảnh báo. Trên playit.gg sửa "Local Port" thành 25565 (Java) và 19132 (Bedrock).
+
 ## Chạy 24/7 (tab 🕒 24/7)
 - **Tự khởi động lại** khi server sập hoặc treo (Crossplay kiểm tra server mỗi 30 giây; không phản hồi ~3 phút thì buộc dừng và mở lại). Nếu sập hơn 5 lần trong 15 phút, app dừng thử lại và báo lỗi để không lặp vô hạn. Bấm ▶ Mở server để thử lại.
 - **Tự mở server** khi chạy Crossplay Host + **Chạy khi đăng nhập Windows** (chạy ngầm, không hiện cửa sổ đen): bật máy là server tự lên. Muốn mở lại giao diện thì bấm đúp `CrossplayHost.exe`. Muốn thoát hẳn thì bấm **⏻ Thoát Crossplay Host**.

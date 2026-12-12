@@ -49,6 +49,7 @@ type PlayitStatus struct {
 	BedrockAdr string   `json:"bedrockAddr,omitempty"`
 	Pending    int      `json:"pending"`
 	Account    string   `json:"account,omitempty"`
+	Warnings   []string `json:"warnings,omitempty"`
 	NeedManual bool     `json:"needManual"`
 }
 
@@ -348,6 +349,22 @@ func (p *Playit) refreshTunnels() {
 			bedAddr = addr
 		}
 	}
+	var warns []string
+	for _, t := range rd.Tunnels {
+		tt := ""
+		if t.TunnelType != nil {
+			tt = *t.TunnelType
+		}
+		if t.Disabled != nil {
+			continue
+		}
+		switch {
+		case (tt == "minecraft-java" || (t.Proto == "tcp" && t.LocalPort == 25565)) && t.LocalPort != 25565:
+			warns = append(warns, fmt.Sprintf("Tunnel Java đang trỏ về cổng %d của máy này, nhưng server chạy ở cổng 25565. Sửa \"Local Port\" thành 25565 trên playit.gg.", t.LocalPort))
+		case (tt == "minecraft-bedrock" || (t.Proto == "udp" && t.LocalPort == 19132)) && t.LocalPort != 19132:
+			warns = append(warns, fmt.Sprintf("Tunnel Bedrock đang trỏ về cổng %d của máy này, nhưng Geyser chạy ở cổng 19132. Sửa \"Local Port\" thành 19132 trên playit.gg.", t.LocalPort))
+		}
+	}
 	p.mu.Lock()
 	tried := p.triedMake
 	p.triedMake = true
@@ -357,6 +374,7 @@ func (p *Playit) refreshTunnels() {
 	}
 	p.set(func(s *PlayitStatus) {
 		s.Tunnels, s.JavaAddr, s.BedrockAdr, s.Pending, s.Account = tunnels, javaAddr, bedAddr, len(rd.Pending), rd.AccountStatus
+		s.Warnings = warns
 		s.NeedManual = (javaAddr == "" || bedAddr == "") && len(rd.Pending) == 0
 		switch {
 		case javaAddr != "" || bedAddr != "":
