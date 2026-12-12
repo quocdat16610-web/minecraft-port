@@ -466,6 +466,6 @@ func (a *App) OpenFirewall() error {
 	if err := platform.OpenFirewall(a.Base, a.AppExe, java, pl); err != nil {
 		return err
 	}
-	a.NetLog.Addf("Đã mở tường lửa Windows: TCP 25565, TCP+UDP 19132, UDP 19133, TCP 25600 (điều khiển từ xa).")
+	a.NetLog.Addf("Đã mở tường lửa Windows: TCP 25565, TCP+UDP 19132, UDP 19133, TCP 25600 + UDP 25601 (điều khiển từ xa).")
 	return nil
 }

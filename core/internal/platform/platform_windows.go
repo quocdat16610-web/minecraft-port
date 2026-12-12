@@ -72,7 +72,7 @@ func OpenFirewall(dataDir, appExe, javaExe, playitExe string) error {
 	}
 	s := "@echo off\r\nnetsh advfirewall firewall delete rule name=\"Crossplay Host\" >nul 2>&1\r\n" +
 		rule("protocol=TCP localport=25565,19132,25600") +
-		rule("protocol=UDP localport=19132,19133") +
+		rule("protocol=UDP localport=19132,19133,25601") +
 		rule(fmt.Sprintf("program=\"%s\"", appExe))
 	for _, p := range []string{javaExe, playitExe} {
 		if p == "" {

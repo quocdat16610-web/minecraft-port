@@ -19,6 +19,7 @@ import (
 
 const uiAddr = "127.0.0.1:25599"
 const remoteAddr = "0.0.0.0:25600"
+const discoverAddr = "0.0.0.0:25601"
 
 func main() {
 	exe, _ := os.Executable()
@@ -74,9 +75,11 @@ func main() {
 	}
 }
 
-// remoteListener mở cổng 25600 cho điện thoại điều khiển từ xa khi người dùng bật (cần mã PIN).
+// remoteListener mở cổng 25600 cho điện thoại điều khiển từ xa khi người dùng bật (cần mã PIN),
+// kèm cổng UDP 25601 để app Android tự tìm thấy máy tính trong mạng.
 func remoteListener(a *app.App, h http.Handler) {
 	var srv *http.Server
+	var disc net.PacketConn
 	for {
 		on := a.Settings().RemoteEnabled
 		if on && srv == nil {
@@ -86,12 +89,41 @@ func remoteListener(a *app.App, h http.Handler) {
 				go srv.Serve(ln)
 				a.NetLog.Addf("Điều khiển từ xa: bật ở cổng 25600 (cần mã PIN).")
 			}
+			if pc, err := net.ListenPacket("udp4", discoverAddr); err == nil {
+				disc = pc
+				go answerDiscovery(a, pc)
+			}
 		} else if !on && srv != nil {
 			srv.Close()
 			srv = nil
+			if disc != nil {
+				disc.Close()
+				disc = nil
+			}
 			a.NetLog.Addf("Điều khiển từ xa: đã tắt.")
 		}
 		time.Sleep(2 * time.Second)
+	}
+}
+
+// answerDiscovery trả lời gói "CROSSPLAY_DISCOVER" (broadcast từ app Android) bằng thông tin máy chủ.
+func answerDiscovery(a *app.App, pc net.PacketConn) {
+	buf := make([]byte, 256)
+	for {
+		n, from, err := pc.ReadFrom(buf)
+		if err != nil {
+			return
+		}
+		if string(buf[:n]) != "CROSSPLAY_DISCOVER" {
+			continue
+		}
+		host, _ := os.Hostname()
+		st := a.Status(1<<30, 1<<30)
+		b, _ := json.Marshal(map[string]any{
+			"app": "crossplay-host", "version": app.Version, "port": 25600,
+			"name": a.Settings().Motd, "host": host, "phase": st["phase"],
+		})
+		pc.WriteTo(b, from)
 	}
 }
 

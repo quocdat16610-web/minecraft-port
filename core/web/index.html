@@ -59,7 +59,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
   <h2>🔒 Điều khiển server từ xa</h2>
   <p class="mute small">Nhập mã PIN 6 số hiện ở mục “Điều khiển từ xa” trên máy tính.</p>
   <input id="pin" inputmode="numeric" maxlength="6" placeholder="Mã PIN" onkeydown="if(event.key==='Enter')login()">
-  <div class="row" style="margin-top:10px"><button class="go" onclick="login()">Đăng nhập</button><span id="loginErr" class="small" style="color:#ff9a9a"></span></div>
+  <div class="row" style="margin-top:10px"><button class="go" onclick="login()">Đăng nhập</button><button id="loginSwitch" class="hidden" onclick="CrossplayApp.switchPC()">⇄ Chọn máy khác</button><span id="loginErr" class="small" style="color:#ff9a9a"></span></div>
 </div>
 
 <div class="wrap hidden" id="main">
@@ -70,6 +70,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
         <div class="row small" style="margin-top:4px"><span id="pill" class="pill p-idle">…</span><span id="detail" class="mute"></span></div>
       </div>
       <div class="row">
+        <button id="bSwitch" class="hidden" onclick="CrossplayApp.switchPC()" title="Chọn máy tính khác">⇄ Đổi máy</button>
         <button id="bStart" class="btn-big go" onclick="act('/api/start')">▶ Mở server</button>
         <button id="bStop" class="btn-big stop hidden" onclick="stopSrv()">■ Tắt server</button>
       </div>
@@ -235,7 +236,7 @@ async function login(){
     const j=await r.json();if(!r.ok)throw new Error(j.error);$('login').classList.add('hidden');poll()}
   catch(e){$('loginErr').textContent=e.message}
 }
-function showLogin(){$('main').classList.add('hidden');$('login').classList.remove('hidden')}
+function showLogin(){$('main').classList.add('hidden');$('login').classList.remove('hidden');if(window.CrossplayApp)$('loginSwitch').classList.remove('hidden')}
 
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
@@ -319,7 +320,8 @@ function share(){
     const qr=a.bedrock?`<img alt="QR" src="/api/qr?text=${encodeURIComponent(a.bedrock+':'+a.bedrockPort)}" title="QR địa chỉ Bedrock">`:'';
     return `<div class="addr"><div style="flex:1;min-width:240px"><div class="mute small"><b>${esc(a.label)}</b></div>
       <div>☕ Java: <span class="big">${esc(java)}</span> ${a.java?`<button class="copy" onclick="copy('${esc(a.java)}')">Copy</button>`:''}</div>
-      <div>📱 Bedrock: <span class="big">${esc(bed)}</span> ${a.bedrock?`<button class="copy" onclick="copy('${esc(a.bedrock)}')">Copy địa chỉ</button>`:''}</div>
+      <div>📱 Bedrock: <span class="big">${esc(bed)}</span> ${a.bedrock?`<button class="copy" onclick="copy('${esc(a.bedrock)}')">Copy địa chỉ</button>`:''}
+        ${a.bedrock&&window.CrossplayApp?`<button class="copy go" onclick='CrossplayApp.addServer(${JSON.stringify(S.settings.motd)},${JSON.stringify(a.bedrock)},${JSON.stringify(String(a.bedrockPort))})'>➕ Thêm vào Minecraft</button>`:''}</div>
       ${a.note?`<div class="mute small">${esc(a.note)}</div>`:''}
       <button class="copy" style="margin-top:6px" onclick='copy(${JSON.stringify(text)})'>📋 Copy tin nhắn gửi bạn</button></div>${qr}</div>`;
   }).join('');
@@ -333,9 +335,10 @@ async function poll(){
   if(r.status===401){showLogin();return}
   S=j;$('main').classList.remove('hidden');
   if(!filled){filled=true;fillSettings(j.settings);$('ver').textContent='v'+j.version;$('dataDir').textContent='Dữ liệu: '+j.dataDir;
+    if(window.CrossplayApp)$('bSwitch').classList.remove('hidden');
     if(!j.local){$('footer').classList.add('hidden');$('rPinRow').classList.add('hidden');$('rOn').disabled=true}}
   const busy=['preparing','starting','running','stopping'].includes(j.phase);
-  const P={idle:['p-idle','Đang tắt'],preparing:['p-wait','Đang chuẩn bị'],starting:['p-wait','Đang khởi động'],running:['p-run','Đang chạy'],stopping:['p-wait','Đang tắt server'],error:['p-err','Lỗi']}[j.phase]||['p-idle',j.phase];
+  const P={idle:['p-idle','Chưa mở'],preparing:['p-wait','Đang chuẩn bị'],starting:['p-wait','Đang khởi động'],running:['p-run','Đang chạy'],stopping:['p-wait','Đang tắt server'],error:['p-err','Lỗi']}[j.phase]||['p-idle',j.phase];
   $('pill').className='pill '+P[0];$('pill').textContent=P[1];
   $('detail').textContent=j.detail?(j.detail+(j.pct>=0?' – '+j.pct+'%':'')):'';
   $('bStart').classList.toggle('hidden',busy);$('bStop').classList.toggle('hidden',!busy);$('bStop').disabled=j.phase==='stopping';

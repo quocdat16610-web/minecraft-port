@@ -74,3 +74,16 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 - Duyệt claim playit và tự tạo tunnel.
 - UPnP trên router thật.
 - Hành vi riêng của Windows: tường lửa, cửa sổ Edge, tắt tiến trình con khi đóng cửa sổ.
+
+## G. App Android v1 (điều khiển từ xa)
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| G1 | Cài `CrossplayHost.apk` (cho phép cài ứng dụng không rõ nguồn gốc) | Cài được. Android 14+ có thể cảnh báo "ứng dụng dành cho Android cũ", bấm vẫn cài |
+| G2 | PC: bật Điều khiển từ xa + mở tường lửa. Điện thoại: mở app → Tìm máy tính | PC hiện trong danh sách (tên máy, IP, trạng thái server) |
+| G3 | Chạm vào PC → nhập PIN | Hiện bảng điều khiển giống trên PC, có nút ⇄ Đổi máy |
+| G4 | Bấm Mở server / Tắt server từ điện thoại | PC phản hồi đúng |
+| G5 | Bấm ➕ Thêm vào Minecraft | Minecraft mở ra và thêm server vào tab Máy chủ |
+| G6 | Tab World → Tải về một bản sao lưu | File zip nằm trong thư mục Download |
+| G7 | Tab World → chọn file zip để khôi phục | Tải lên thành công |
+| G8 | Tắt app rồi mở lại | Tự vào thẳng bảng điều khiển, không hỏi lại PIN |
+| G9 | Tắt Crossplay Host trên PC | App hiện "Không kết nối được máy tính" với nút Thử lại / Chọn máy khác |
