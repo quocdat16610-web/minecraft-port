@@ -1,0 +1,76 @@
+# Hướng dẫn test (1 PC host + 1 máy TLauncher + 1 điện thoại)
+
+Chuẩn bị:
+- **PC-A (host):** Windows 10/11, chạy `CrossplayHost.exe`.
+- **PC-B:** có TLauncher.
+- **Điện thoại:** Minecraft Bedrock, bản trong dải "Bedrock: …" mà app hiển thị.
+
+Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab **Log Server** và **Log Mạng**).
+
+## A. Lần chạy đầu
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| A1 | Chạy `CrossplayHost.exe` lần đầu | Cửa sổ app mở ra (Edge dạng app), trạng thái "Đang tắt" |
+| A2 | Bấm 🛡 **Mở tường lửa Windows** → Yes | Báo "Đã mở tường lửa" |
+| A3 | Bấm **Mở server** | Thanh tiến trình chạy qua các bước tải Java → Paper → geyser → floodgate → viaversion → viabackwards |
+| A4 | Đợi | Trạng thái "Đang chạy". Khung xanh ghi "Java: dùng bản X … Bedrock: cần bản A – B". **Không** có khung cảnh báo Geyser màu vàng |
+| A5 | Tab Log Server | Có dòng `Started Geyser on UDP port 19132` và `Built-in signaling started … NetherNet on UDP port 19133` |
+| A6 | Chạy lại `CrossplayHost.exe` khi đang chạy | Không mở bản thứ hai, chỉ đưa cửa sổ giao diện lên |
+
+## B. Cùng Wi-Fi (chế độ LAN)
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| B1 | PC-A: TLauncher → Nhiều người chơi | Server hiện trong mục LAN, vào được |
+| B2 | PC-B: TLauncher (cùng bản X) → Nhiều người chơi | Server tự hiện trong mục LAN. Nếu không, thêm thủ công IP "Cùng Wi-Fi" |
+| B3 | Điện thoại: Servers → Thêm máy chủ → IP + cổng 19132 | Vào được, tên có dạng `.Gamertag`. Tab Người chơi hiện 📱 |
+| B4 | Hai người chơi Java + Bedrock gặp nhau trong game | Thấy nhau, chat được |
+| B5 | Tab Người chơi: OP cho người chơi Bedrock, Kick một người | Lệnh có hiệu lực |
+| B6 | PC-B dùng TLauncher bản thấp hơn X (vd. 1.21.11) | Vẫn vào được nhờ ViaBackwards |
+
+## C. Khác mạng – playit.gg (điện thoại dùng 4G, PC-B dùng 4G hoặc mạng khác)
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| C1 | Khi server **đang chạy**, chọn chế độ 🌍 playit.gg | Server **không** khởi động lại. Log Mạng: "Đã bật whitelist…" |
+| C2 | Bấm "Mở trang liên kết playit.gg", đăng nhập, bấm Approve | Trạng thái chuyển "Đang kết nối" rồi "Đã kết nối" |
+| C3 | Đợi ~1 phút | Bảng tunnel hiện tunnel Java + Bedrock, khung "Gửi cho bạn bè" có địa chỉ playit. Nếu app không tự tạo được tunnel thì làm theo hướng dẫn tạo tay trong app, sau đó địa chỉ tự hiện |
+| C4 | Tab Người chơi: thêm tên Java của PC-B và gamertag của điện thoại vào whitelist | Hiện trong danh sách |
+| C5 | PC-B (4G) vào bằng địa chỉ Java playit | Vào được |
+| C6 | Điện thoại (4G) vào bằng địa chỉ + cổng Bedrock playit | Vào được |
+| C7 | Một người **không** có trong whitelist thử vào | Bị chặn ("not whitelisted") |
+| C8 | Đổi lại chế độ LAN khi đang có người chơi | Người chơi trong LAN không bị văng. playit tắt, whitelist tắt (nếu cài đặt không bật whitelist LAN) |
+
+## D. Khác mạng – mở port
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| D1 | Chọn 🔧 Mở port | Hiện IP công cộng. UPnP: "đã tự mở port" hoặc "không có" |
+| D2 | Nếu mạng bị CGNAT | Khung đỏ cảnh báo CGNAT và gợi ý dùng playit |
+| D3 | Bấm "Kiểm tra port từ Internet" | Java/Bedrock: ✅ vào được (khi port đã mở) hoặc ❌ |
+| D4 | Điện thoại 4G vào IP công cộng:19132 | Vào được khi D3 ✅ |
+
+## E. World + tắt đúng cách
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| E1 | Đặt vài khối, bấm 💾 Sao lưu ngay | Có file zip trong danh sách |
+| E2 | Bấm **Tắt server** | Log có `Saving chunks…`, sau đó "Server đã tắt". playit tắt **sau** khi server tắt |
+| E3 | Khôi phục bản sao lưu → Mở server | World trở lại như lúc sao lưu |
+| E4 | Đóng cửa sổ đen khi server đang chạy | Java và playit tắt theo (không còn trong Task Manager) |
+
+## F. Điều khiển từ xa
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| F1 | Bật Điều khiển từ xa, mở `http://IP:25600` trên điện thoại cùng Wi-Fi | Hiện ô nhập PIN |
+| F2 | Nhập sai 5 lần | Bị khoá 1 phút |
+| F3 | Nhập đúng PIN | Bật/tắt server, xem log, thêm whitelist được. Không thấy mã PIN, không có nút tường lửa |
+
+## Đã kiểm tra tự động trên Linux (12/2026)
+- Tải thật: Temurin 25, Paper 26.3 (build 273, kiểm tra sha256), Geyser 2.12.2-b1333, Floodgate b141, ViaVersion/ViaBackwards 5.13.0 (kiểm tra sha512).
+- Server khởi động. Geyser được cấu hình lần đầu và `geyser reload` chạy đúng. App đọc được dải `Bedrock: 26.40 - 26.70`.
+- RakNet ping UDP 19132 trả MOTD đúng. Status ping Java TCP 25565 trả `Paper 26.3`. Gói LAN `[MOTD]…[AD]25565[/AD]` được phát.
+- Whitelist/OP qua API ghi vào `whitelist.json` / `ops.json`. Sao lưu → tắt → khôi phục → mở lại chạy được.
+- Chế độ mở port: lấy được IP công cộng, báo đúng khi không có UPnP. Chế độ playit: tạo được link claim.
+
+**Chưa kiểm tra được ở môi trường build** (cần làm theo các bước A–F trên máy thật):
+- Client Minecraft thật (Java/Bedrock) vào server.
+- Duyệt claim playit và tự tạo tunnel.
+- UPnP trên router thật.
+- Hành vi riêng của Windows: tường lửa, cửa sổ Edge, tắt tiến trình con khi đóng cửa sổ.

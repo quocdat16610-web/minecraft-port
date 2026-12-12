@@ -1,0 +1,30 @@
+# Giới hạn đã biết
+
+## Phiên bản
+- **Geyser chỉ hỗ trợ một dải Bedrock mới** (12/2026: Bedrock 26.40–26.70). APK Bedrock cũ hơn sẽ không vào được. App hiển thị dải này sau khi server chạy.
+- App chọn bản Java **mới nhất vừa có Paper STABLE vừa có trong danh sách Geyser hỗ trợ trên Modrinth** (12/2026: 26.3). Bản Paper alpha/beta (vd. 26.4) bị khoá trong danh sách. Bản 26.2 hiện không có trong danh sách Geyser trên Modrinth nên cũng bị khoá.
+- Minecraft 26.x cần **Java 25**, nên app luôn tải JRE Temurin 25 (không phải 21 như yêu cầu ban đầu). JRE 25 chạy được cả các bản 1.20.5+.
+- Hạ phiên bản server: world và thư mục `config` do bản mới hơn tạo sẽ được cất sang `backup-*`, server tạo world mới (Minecraft không mở được world của bản mới hơn).
+
+## Mạng
+- **Geyser cần Internet lúc bật server** (lấy dữ liệu xác thực từ Microsoft). Không có Internet thì Geyser tự tắt: người chơi Java vẫn vào được, Bedrock thì không. App sẽ hiện cảnh báo.
+- Geyser chạy `transport: both`: RakNet (UDP 19132), signaling NetherNet (TCP 19132) và NetherNet media (UDP 19133).
+- Mục **"Trò chơi LAN" ở tab Bạn bè của Bedrock**: Bedrock 26.x vào mục này qua NetherNet. Lỗi NetherNet đã gặp trước đây có thể do lúc đó chỉ mở UDP 19132 trên tường lửa. Bản này đã mở thêm TCP 19132 và UDP 19133, nhưng **chưa kiểm tra được với client thật**. Hướng dẫn trong app vẫn khuyên vào bằng tab Servers.
+- **playit.gg:** app chỉ tạo tunnel `minecraft-bedrock` (UDP → 19132, tức RakNet). NetherNet qua playit (tunnel type `nethernet-with-signaling`) chưa được hỗ trợ. Nếu Bedrock bản mới chỉ dùng NetherNet khi "Thêm máy chủ", người chơi Bedrock ở mạng khác có thể không vào được qua playit. Cần test thực tế (TESTING.md, bước C6).
+- **Tự tạo tunnel playit** dùng khoá agent gọi `/tunnels/create`. API này có thể yêu cầu đăng nhập tài khoản. Khi đó app hiện hướng dẫn tạo tunnel trên web, rồi tự đọc địa chỉ qua `/agents/rundata` (không cần dán tay).
+- playit agent chạy bằng named pipe riêng (`\\.\pipe\crossplay-host-playit`) để không đụng bản playit đã cài sẵn. Chưa kiểm tra trên Windows thật.
+- **Mở port trực tiếp:** không có tác dụng khi bị CGNAT (hay gặp với 4G và một số nhà mạng). App phát hiện bằng cách so IP router (UPnP) với IP công cộng (ipify). Nếu router không hỗ trợ UPnP thì không phát hiện được. Kiểm tra port dùng dịch vụ bên ngoài `api.mcsrvstat.us`.
+
+## Bảo mật
+- Server chạy `online-mode=false` (vì TLauncher dùng tài khoản offline) nên **tên Java giả mạo được**. Whitelist chỉ chặn tên lạ, không chặn được người biết tên trong whitelist. Nếu mở ra Internet lâu dài, hãy bật **AuthMe** (Cài đặt → thử nghiệm).
+- AuthMe (Modrinth `authmereloaded`) chưa được kiểm tra với Paper 26.3 và chưa cấu hình bỏ qua người chơi Floodgate (Bedrock đã được Xbox xác thực).
+- Người chơi Bedrock đã được Xbox xác thực qua Geyser/Floodgate (`validate-bedrock-login: true`).
+- Điều khiển từ xa: HTTP thường (không mã hoá) trong mạng LAN, có mã PIN 6 số, khoá 1 phút sau 5 lần sai. Chỉ nên bật khi ở mạng nhà.
+
+## Windows
+- File .exe chưa ký số nên SmartScreen sẽ cảnh báo. Chưa có icon/manifest riêng.
+- Đóng cửa sổ đen thì Windows chỉ cho khoảng 5 giây để dọn dẹp, có thể không kịp lưu world. Hãy bấm **Tắt server** trước.
+- Cửa sổ giao diện dùng Edge chế độ app. Không có Edge thì mở bằng trình duyệt mặc định.
+
+## Android
+- Chưa làm (bước 4 – báo cáo khả thi trước).

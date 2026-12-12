@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crossplay Host</title>
+<style>
+:root{--bg:#121418;--card:#1b1e24;--card2:#14171c;--line:#2b3039;--text:#e9ebef;--mute:#9aa2ae;--green:#43a047;--green2:#2e7d32;--red:#e05252;--amber:#e3a33a;--blue:#4a9eff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",Roboto,system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+h1{font-size:21px;margin:0}
+h2{font-size:16px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.mute{color:var(--mute)}.small{font-size:13px}
+label.f{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;background:#0f1115;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+input[type=checkbox],input[type=radio]{width:auto}
+button{background:#2a2f38;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button:hover{filter:brightness(1.15)}button:disabled{opacity:.45;cursor:not-allowed}
+.btn-big{font-size:18px;font-weight:700;padding:12px 30px;border-radius:10px}
+.go{background:var(--green);border-color:var(--green2);color:#fff}.stop{background:var(--red);border-color:#a33;color:#fff}
+.pill{display:inline-block;padding:3px 11px;border-radius:99px;font-size:13px;font-weight:700}
+.p-idle{background:#333a44;color:#ccd}.p-run{background:var(--green);color:#fff}.p-wait{background:var(--amber);color:#111}.p-err{background:var(--red);color:#fff}
+.bar{height:8px;background:#0f1115;border-radius:99px;overflow:hidden;margin-top:8px}
+.bar>div{height:100%;background:var(--green);width:0;transition:width .3s}
+.bar.ind>div{width:30%;animation:ind 1.2s infinite linear}
+@keyframes ind{0%{margin-left:-30%}100%{margin-left:100%}}
+.alert{border-radius:8px;padding:10px 12px;margin-top:10px}
+.a-err{background:#3a1c1c;border:1px solid #6b2a2a;color:#ffb8b8}
+.a-warn{background:#3a3018;border:1px solid #6b5520;color:#ffe2a8}
+.a-info{background:#17283a;border:1px solid #23466b;color:#bfe0ff}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.mode{text-align:left;padding:12px;border-radius:10px;background:var(--card2)}
+.mode.on{border-color:var(--green);background:#18261a}
+.mode b{display:block}.mode small{color:var(--mute)}
+.addr{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.addr .big{font:700 19px Consolas,monospace;color:#9fe0a2;word-break:break-all}
+.addr img{width:110px;height:110px;border-radius:6px;background:#fff;padding:4px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tab{border:none;background:none;border-bottom:3px solid transparent;border-radius:0;padding:8px 12px;color:var(--mute)}
+.tab.on{color:var(--text);border-bottom-color:var(--green)}
+.log{background:#0b0c0f;border:1px solid var(--line);border-radius:8px;height:330px;overflow:auto;padding:8px 10px;font:12.5px/1.45 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.l-me{color:#7fc8ff}.l-warn{color:#e8c060}.l-err{color:#ff8a8a}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+th{color:var(--mute);font-weight:600}
+code{background:#0b0c0f;padding:1px 6px;border-radius:5px;font-size:13px}
+ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
+.copy{padding:3px 9px;font-size:12px}
+.hidden{display:none!important}
+#login{max-width:360px;margin:12vh auto}
+</style>
+</head>
+<body>
+<div id="login" class="card hidden">
+  <h2>🔒 Điều khiển server từ xa</h2>
+  <p class="mute small">Nhập mã PIN 6 số hiện ở mục “Điều khiển từ xa” trên máy tính.</p>
+  <input id="pin" inputmode="numeric" maxlength="6" placeholder="Mã PIN" onkeydown="if(event.key==='Enter')login()">
+  <div class="row" style="margin-top:10px"><button class="go" onclick="login()">Đăng nhập</button><span id="loginErr" class="small" style="color:#ff9a9a"></span></div>
+</div>
+
+<div class="wrap hidden" id="main">
+  <div class="card">
+    <div class="row between">
+      <div>
+        <h1>Crossplay Host <span class="mute small" id="ver"></span></h1>
+        <div class="row small" style="margin-top:4px"><span id="pill" class="pill p-idle">…</span><span id="detail" class="mute"></span></div>
+      </div>
+      <div class="row">
+        <button id="bStart" class="btn-big go" onclick="act('/api/start')">▶ Mở server</button>
+        <button id="bStop" class="btn-big stop hidden" onclick="stopSrv()">■ Tắt server</button>
+      </div>
+    </div>
+    <div id="bar" class="bar hidden"><div></div></div>
+    <div id="errBox" class="alert a-err hidden"></div>
+    <div id="geyBox" class="alert a-warn hidden"></div>
+    <div id="verBox" class="alert a-info hidden"></div>
+  </div>
+
+  <div class="card">
+    <h2>Chế độ mạng <span class="mute small">(đổi được khi server đang chạy, không cần tắt server)</span></h2>
+    <div class="modes">
+      <button class="mode" data-m="lan" onclick="setMode('lan')"><b>🏠 Cùng mạng (LAN)</b><small>Bạn bè dùng chung Wi-Fi. Không cần cài thêm gì.</small></button>
+      <button class="mode" data-m="playit" onclick="setMode('playit')"><b>🌍 Khác mạng – playit.gg</b><small>Dễ nhất khi bạn bè ở nhà khác/4G. Miễn phí, cần tài khoản playit.</small></button>
+      <button class="mode" data-m="direct" onclick="setMode('direct')"><b>🔧 Khác mạng – mở port</b><small>Dùng IP công cộng. Cần router cho mở port, không dùng được khi bị CGNAT.</small></button>
+    </div>
+    <div id="netPanel" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2>📨 Gửi cho bạn bè</h2>
+    <div id="share" class="grid" style="grid-template-columns:1fr"></div>
+    <div class="alert a-info small">
+      <b>Người chơi Bedrock (điện thoại):</b> Chơi → tab <b>Máy chủ (Servers)</b> → <b>Thêm máy chủ</b> → nhập địa chỉ + cổng.
+      <b>Đừng</b> bấm vào mục “Trò chơi LAN” ở tab Bạn bè. Minecraft phải đăng nhập Microsoft (Xbox).<br>
+      <b>Người chơi Java (TLauncher):</b> Nhiều người chơi → Thêm máy chủ → nhập địa chỉ Java. Cùng Wi-Fi thì server tự hiện trong mục LAN.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-t="srv">📜 Log Server</button>
+      <button class="tab" data-t="net">🌐 Log Mạng</button>
+      <button class="tab" data-t="players">👥 Người chơi</button>
+      <button class="tab" data-t="world">🗺 World</button>
+      <button class="tab" data-t="settings">⚙ Cài đặt</button>
+      <button class="tab" data-t="remote">📱 Điều khiển từ xa</button>
+    </div>
+
+    <div data-p="srv">
+      <div class="log" id="srvLog"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="cmd" style="flex:1" placeholder="Gõ lệnh, vd: time set day | gamemode creative TenNguoiChoi | say Xin chào" onkeydown="if(event.key==='Enter')sendCmd()">
+        <button onclick="sendCmd()">Gửi</button>
+      </div>
+    </div>
+    <div data-p="net" class="hidden"><div class="log" id="netLog"></div></div>
+
+    <div data-p="players" class="hidden">
+      <div class="grid">
+        <div>
+          <h2>Đang online <span id="onlineCount" class="mute"></span></h2>
+          <table id="online"></table>
+        </div>
+        <div>
+          <div class="row between"><h2 style="margin:0">Whitelist</h2>
+            <label class="row small"><input type="checkbox" id="wlToggle" onchange="setWL(this.checked)"> Bật (chỉ người trong danh sách được vào)</label></div>
+          <div class="row" style="margin:8px 0">
+            <input id="wlName" placeholder="Tên người chơi" style="flex:1;min-width:140px">
+            <select id="wlType" style="width:auto"><option value="java">Java (TLauncher)</option><option value="bedrock">Bedrock (gamertag Xbox)</option></select>
+            <button class="go" onclick="addWL()">Thêm</button>
+          </div>
+          <p class="mute small" style="margin:0 0 6px">Bedrock: nhập gamertag Xbox (không cần dấu chấm). Trong game họ sẽ có tên <code>.Gamertag</code>.</p>
+          <table id="wlist"></table>
+        </div>
+      </div>
+      <h2 style="margin-top:14px">Quản trị viên (OP)</h2>
+      <div class="row" style="margin-bottom:6px"><input id="opName" placeholder="Tên (Bedrock thì thêm dấu chấm, vd .Gamertag)" style="flex:1"><button onclick="playerAct('op',val('opName'))">Cho làm OP</button></div>
+      <table id="ops"></table>
+    </div>
+
+    <div data-p="world" class="hidden">
+      <div class="grid">
+        <div>
+          <label class="f">World đang dùng (đổi có hiệu lực ở lần mở server sau)</label>
+          <div class="row"><select id="worldSel" style="flex:1"></select><button onclick="selWorld()">Chọn</button></div>
+          <p class="mute small">Muốn tạo world mới: gõ tên mới ở tab Cài đặt → Tên thế giới.</p>
+        </div>
+        <div>
+          <label class="f">Sao lưu</label>
+          <div class="row"><button class="go" onclick="backup()">💾 Sao lưu ngay</button><button onclick="openFolder('backups')">📁 Mở thư mục</button></div>
+          <label class="f" style="margin-top:10px">Khôi phục từ file .zip của bạn</label>
+          <input type="file" id="upZip" accept=".zip" onchange="upload()">
+        </div>
+      </div>
+      <h2 style="margin-top:14px">Các bản sao lưu</h2>
+      <table id="backups"></table>
+    </div>
+
+    <div data-p="settings" class="hidden">
+      <div class="grid">
+        <div><label class="f">Phiên bản Minecraft Java của server</label><select id="sVersion"></select></div>
+        <div><label class="f">RAM cho server <span id="ramHint"></span></label>
+          <select id="sRam"><option value="1024">1 GB</option><option value="1536">1.5 GB</option><option value="2048">2 GB</option><option value="3072">3 GB</option><option value="4096">4 GB</option><option value="6144">6 GB</option><option value="8192">8 GB</option></select></div>
+        <div><label class="f">MOTD / tên server</label><input id="sMotd" maxlength="60"></div>
+        <div><label class="f">Tên thế giới (chữ không dấu)</label><input id="sLevel" maxlength="40"></div>
+        <div><label class="f">Chế độ chơi</label><select id="sGamemode"><option value="survival">Sinh tồn</option><option value="creative">Sáng tạo</option><option value="adventure">Phiêu lưu</option></select></div>
+        <div><label class="f">Độ khó</label><select id="sDifficulty"><option value="peaceful">Hoà bình</option><option value="easy">Dễ</option><option value="normal">Thường</option><option value="hard">Khó</option></select></div>
+        <div><label class="f">Tầm nhìn (chunk) – máy yếu để 6</label><input id="sView" type="number" min="3" max="32"></div>
+        <div><label class="f">Số người tối đa</label><input id="sMax" type="number" min="1" max="200"></div>
+      </div>
+      <div style="margin-top:10px">
+        <label class="row small"><input type="checkbox" id="sWlRemote"> Tự bật whitelist khi mở server ra Internet (khuyên dùng – server offline-mode ai cũng giả tên được)</label>
+        <label class="row small"><input type="checkbox" id="sWlLan"> Bật whitelist cả khi chơi cùng mạng</label>
+        <label class="row small"><input type="checkbox" id="sLogin"> Cài plugin đăng nhập AuthMe (thử nghiệm): người chơi Java phải /register mật khẩu</label>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="go" onclick="saveSettings()">Lưu cài đặt</button><span class="mute small">Có hiệu lực ở lần mở server sau.</span></div>
+    </div>
+
+    <div data-p="remote" class="hidden">
+      <p class="mute small">Cho phép app Crossplay Host trên điện thoại (hoặc trình duyệt) cùng Wi-Fi bật/tắt server, xem log, quản lý whitelist.</p>
+      <label class="row"><input type="checkbox" id="rOn" onchange="saveRemote()"> Bật điều khiển từ xa</label>
+      <div id="rInfo" class="addr hidden" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px" id="rPinRow"><label class="f">Đổi mã PIN (6 số)</label><input id="rPin" maxlength="6" inputmode="numeric" style="width:120px"><button onclick="saveRemote()">Lưu PIN</button></div>
+    </div>
+  </div>
+
+  <div class="row small mute" style="justify-content:center;gap:14px;margin-bottom:20px" id="footer">
+    <button onclick="firewall()">🛡 Mở tường lửa Windows</button>
+    <button onclick="openFolder('server')">📁 Thư mục server</button>
+    <span id="dataDir"></span>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id), val=id=>$(id).value.trim();
+let S=null, srvSeq=0, netSeq=0, filled=false, versionsLoaded=false;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(url,body){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){showLogin();throw new Error('cần mã PIN')}
+  if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
+async function act(url,body,okMsg){try{const j=await api(url,body);if(okMsg)toast(okMsg);poll();return j}catch(e){alert(e.message)}}
+function toast(m){const d=document.createElement('div');d.textContent=m;d.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2e7d32;color:#fff;padding:9px 16px;border-radius:8px;z-index:9;box-shadow:0 4px 14px #0008';document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+function stopSrv(){if(confirm('Tắt server? World sẽ được lưu trước khi tắt.'))act('/api/stop')}
+function setMode(m){act('/api/netmode',{mode:m})}
+function sendCmd(){const c=val('cmd');if(!c)return;act('/api/command',{command:c}).then(()=>$('cmd').value='')}
+function firewall(){act('/api/firewall',{},'Đã mở tường lửa')}
+function openFolder(w){act('/api/open-folder',{which:w})}
+function setWL(on){act('/api/whitelist',{on})}
+function addWL(){const n=val('wlName');if(!n)return;act('/api/player',{action:'whitelist-add',name:n,bedrock:$('wlType').value==='bedrock'},'Đã thêm '+n).then(()=>$('wlName').value='')}
+function playerAct(a,n,b){if(!n)return;if((a==='kick'||a==='ban')&&!confirm(a+' '+n+'?'))return;act('/api/player',{action:a,name:n,bedrock:!!b},'Đã gửi lệnh')}
+function selWorld(){act('/api/world/select',{level:$('worldSel').value},'Đã chọn world – mở lại server để dùng')}
+async function backup(){const j=await act('/api/backup');if(j)toast('Đã sao lưu: '+j.name)}
+function restore(n){if(confirm('Khôi phục world từ '+n+'? World hiện tại cùng tên sẽ được cất vào thư mục backup-*.'))act('/api/backup/restore',{name:n},'Đã khôi phục – bấm Mở server')}
+async function upload(){
+  const f=$('upZip').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);
+  toast('Đang tải lên…');
+  const r=await fetch('/api/backup/upload',{method:'POST',body:fd});const j=await r.json().catch(()=>({}));
+  $('upZip').value='';
+  if(!r.ok){alert(j.error||'Lỗi tải lên');return}
+  if(confirm('Đã tải lên. Khôi phục world này ngay? (server phải đang tắt)'))restore(j.name);else poll();
+}
+function copy(t){navigator.clipboard?.writeText(t).then(()=>toast('Đã copy: '+t)).catch(()=>prompt('Copy:',t))}
+function openUrl(u){if(S&&S.local)api('/api/open-url',{url:u}).catch(()=>{});else window.open(u,'_blank')}
+async function login(){
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:val('pin')})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error);$('login').classList.add('hidden');poll()}
+  catch(e){$('loginErr').textContent=e.message}
+}
+function showLogin(){$('main').classList.add('hidden');$('login').classList.remove('hidden')}
+
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+  document.querySelectorAll('[data-p]').forEach(p=>p.classList.toggle('hidden',p.dataset.p!==t.dataset.t));
+  if(t.dataset.t==='settings'&&!versionsLoaded)loadVersions();
+});
+
+async function loadVersions(force){
+  const sel=$('sVersion');sel.innerHTML='<option>Đang tải danh sách…</option>';
+  try{
+    const r=await fetch('/api/versions'+(force?'?force=1':''));const j=await r.json();if(!r.ok)throw new Error(j.error);
+    versionsLoaded=true;
+    const rec=j.versions.find(v=>v.stable&&v.geyser);
+    sel.innerHTML='<option value="">Tự chọn bản khuyên dùng'+(rec?' ('+rec.version+')':'')+'</option>'+
+      j.versions.map(v=>`<option value="${v.version}" ${v.stable&&v.geyser?'':'disabled'}>${v.version}${rec&&v.version===rec.version?'  ✔ khuyên dùng':''}${!v.stable?'  ✖ Paper thử nghiệm':(!v.geyser?'  ✖ Geyser chưa hỗ trợ':'')}</option>`).join('');
+    sel.value=S.settings.version||'';
+  }catch(e){sel.innerHTML='<option value="">Tự chọn bản khuyên dùng (không tải được danh sách)</option>'}
+}
+function fillSettings(s){
+  $('sRam').value=String(s.ramMB);$('sMotd').value=s.motd;$('sLevel').value=s.level;$('sGamemode').value=s.gamemode;$('sDifficulty').value=s.difficulty;
+  $('sView').value=s.viewDistance;$('sMax').value=s.maxPlayers;$('sWlRemote').checked=s.whitelistRemote;$('sWlLan').checked=s.whitelistLan;$('sLogin').checked=s.loginPlugin;
+  $('rOn').checked=s.remoteEnabled;$('rPin').value=s.remotePin;
+}
+function collect(){
+  const s=Object.assign({},S.settings);
+  Object.assign(s,{version:$('sVersion').value||(versionsLoaded?'':s.version),ramMB:+$('sRam').value,motd:val('sMotd'),level:val('sLevel'),gamemode:$('sGamemode').value,
+    difficulty:$('sDifficulty').value,viewDistance:+$('sView').value,maxPlayers:+$('sMax').value,whitelistRemote:$('sWlRemote').checked,whitelistLan:$('sWlLan').checked,loginPlugin:$('sLogin').checked});
+  return s;
+}
+function saveSettings(){act('/api/settings',collect(),'Đã lưu cài đặt')}
+function saveRemote(){const s=Object.assign({},S.settings,{remoteEnabled:$('rOn').checked,remotePin:val('rPin')});act('/api/settings',s,'Đã lưu')}
+
+function lineClass(t){if(t.startsWith('[Crossplay]')||t.startsWith('> '))return'l-me';if(/ERROR|SEVERE|Exception|LỖI|CẢNH BÁO/.test(t))return'l-err';if(/WARN/.test(t))return'l-warn';return''}
+function appendLog(box,lines,reset){
+  if(!lines||!lines.length)return;
+  const atBottom=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
+  if(reset)box.innerHTML='';
+  const fr=document.createDocumentFragment();
+  for(const l of lines){const d=document.createElement('div');d.className=lineClass(l.text);d.textContent=l.text;fr.appendChild(d)}
+  box.appendChild(fr);while(box.childNodes.length>1500)box.removeChild(box.firstChild);
+  if(atBottom)box.scrollTop=box.scrollHeight;
+}
+
+function netPanel(){
+  const m=S.settings.netMode, p=S.playit, d=S.direct;
+  if(m==='lan'){
+    const others=S.ips.filter(i=>i.ip!==S.lanIP);
+    return `<div class="small">Máy này: <b>${esc(S.lanIP)}</b>. Server tự quảng bá trong mục LAN của Minecraft Java.
+      ${others.length?'<br><span class="mute">IP khác: '+others.map(i=>esc(i.ip)+' ('+esc(i.iface)+(i.virtual?', ảo':'')+')').join(', ')+'</span>':''}</div>`;
+  }
+  if(m==='playit'){
+    let h=`<div class="row small"><b>playit.gg:</b> <span class="pill ${p.state==='online'?'p-run':(p.state==='error'?'p-err':'p-wait')}">${esc({off:'Chưa bật (bật khi mở server)','need-claim':'Cần liên kết',claiming:'Đang liên kết',starting:'Đang kết nối',online:'Đã kết nối',error:'Lỗi'}[p.state]||p.state)}</span> <span class="mute">${esc(p.message||'')}</span></div>`;
+    if(p.claimUrl) h+=`<div class="alert a-info">Lần đầu dùng playit: <button class="go" onclick="openUrl('${esc(p.claimUrl)}')">Mở trang liên kết playit.gg</button> rồi đăng nhập/tạo tài khoản miễn phí và bấm <b>Approve</b>.<br><span class="small mute">${esc(p.claimUrl)}</span></div>`;
+    if(p.state==='off') h+=`<div style="margin-top:8px"><button onclick="act('/api/playit/link')">Liên kết playit ngay (không cần mở server)</button></div>`;
+    if(p.tunnels&&p.tunnels.length) h+=`<table style="margin-top:8px"><tr><th>Tunnel</th><th>Loại</th><th>Địa chỉ</th><th>Cổng máy</th></tr>${p.tunnels.map(t=>`<tr><td>${esc(t.name||'-')}</td><td>${esc(t.type||t.proto)}</td><td><code>${esc(t.address)}</code>${t.disabled?' (đang tắt)':''}</td><td>${t.localPort}</td></tr>`).join('')}</table>`;
+    if(p.needManual&&p.state!=='need-claim'&&p.state!=='claiming') h+=`<div class="alert a-warn small"><b>Tạo tunnel trên web (chỉ làm 1 lần):</b>
+      <ol><li>Vào <a href="#" onclick="openUrl('https://playit.gg/account/tunnels');return false" style="color:var(--blue)">playit.gg → Tunnels</a> → <b>Add Tunnel</b>.</li>
+      <li>Tunnel 1: loại <b>Minecraft Java (game)</b>, Local Address <code>127.0.0.1</code>, Local Port <code>25565</code>.</li>
+      <li>Tunnel 2: loại <b>Minecraft Bedrock (game)</b>, Local Address <code>127.0.0.1</code>, Local Port <code>19132</code>.</li>
+      <li>Chọn agent “crossplay-host”, bấm Add. Địa chỉ sẽ tự hiện ở đây sau khoảng 1 phút.</li></ol></div>`;
+    h+=`<div class="small mute" style="margin-top:6px">Muốn dùng tài khoản playit khác? <a href="#" style="color:var(--blue)" onclick="if(confirm('Bỏ liên kết playit hiện tại?'))act('/api/playit/reset');return false">Liên kết lại</a></div>`;
+    return h;
+  }
+  let h=`<div class="small">IP công cộng: <b>${esc(d.publicIp||'…')}</b> · UPnP: <b>${esc({ok:'đã tự mở port',fail:'router từ chối',unavailable:'không có',"":'…'}[d.upnp]||d.upnp)}</b> <span class="mute">${esc(d.upnpMessage||'')}</span></div>`;
+  if(d.message) h+=`<div class="alert ${d.cgnat?'a-err':'a-info'} small">${esc(d.message)}</div>`;
+  h+=`<div class="row" style="margin-top:8px"><button onclick="act('/api/direct/check',{},'Đang kiểm tra (mất ~20 giây)…')">🔍 Kiểm tra port từ Internet</button>
+      <span class="small">Java: <b>${chk(d.javaCheck)}</b> · Bedrock: <b>${chk(d.bedrockCheck)}</b> ${d.checkedAt?'<span class="mute">('+d.checkedAt+')</span>':''}</span></div>
+    <details style="margin-top:8px"><summary class="small">Hướng dẫn mở port thủ công trên router</summary><ol class="small">
+      <li>Mở trang quản lý router (thường là <code>192.168.1.1</code> hoặc <code>192.168.0.1</code>, mật khẩu in dưới đáy router).</li>
+      <li>Tìm mục <b>NAT / Port Forwarding / Virtual Server</b>.</li>
+      <li>Thêm các dòng trỏ về máy này <code>${esc(S.lanIP)}</code>: <code>TCP 25565</code>, <code>TCP 19132</code>, <code>UDP 19132</code>, <code>UDP 19133</code>.</li>
+      <li>Bấm “Kiểm tra port” ở trên. Nếu vẫn “đóng” và IP router khác IP công cộng → bị CGNAT, hãy dùng playit.gg.</li></ol></details>`;
+  return h;
+}
+function chk(v){return {open:'✅ vào được',closed:'❌ chưa vào được',error:'⚠ lỗi kiểm tra',checking:'đang kiểm tra…'}[v]||'chưa kiểm tra'}
+
+function share(){
+  return S.addresses.map(a=>{
+    const java=a.java||'(chưa có)', bed=a.bedrock?(a.bedrock+'  cổng '+a.bedrockPort):'(chưa có)';
+    const text=`Server Minecraft "${S.settings.motd}"\nJava (TLauncher): ${a.java||'-'}\nBedrock (điện thoại): ${a.bedrock||'-'}  cổng ${a.bedrockPort||'-'}`;
+    const qr=a.bedrock?`<img alt="QR" src="/api/qr?text=${encodeURIComponent(a.bedrock+':'+a.bedrockPort)}" title="QR địa chỉ Bedrock">`:'';
+    return `<div class="addr"><div style="flex:1;min-width:240px"><div class="mute small"><b>${esc(a.label)}</b></div>
+      <div>☕ Java: <span class="big">${esc(java)}</span> ${a.java?`<button class="copy" onclick="copy('${esc(a.java)}')">Copy</button>`:''}</div>
+      <div>📱 Bedrock: <span class="big">${esc(bed)}</span> ${a.bedrock?`<button class="copy" onclick="copy('${esc(a.bedrock)}')">Copy địa chỉ</button>`:''}</div>
+      ${a.note?`<div class="mute small">${esc(a.note)}</div>`:''}
+      <button class="copy" style="margin-top:6px" onclick='copy(${JSON.stringify(text)})'>📋 Copy tin nhắn gửi bạn</button></div>${qr}</div>`;
+  }).join('');
+}
+
+function tbl(rows,empty){return rows.length?rows.join(''):`<tr><td class="mute">${empty}</td></tr>`}
+
+async function poll(){
+  let r,j;
+  try{r=await fetch(`/api/status?srv=${srvSeq}&net=${netSeq}`);j=await r.json()}catch(e){$('pill').className='pill p-err';$('pill').textContent='Mất kết nối – Crossplay Host đã tắt?';return}
+  if(r.status===401){showLogin();return}
+  S=j;$('main').classList.remove('hidden');
+  if(!filled){filled=true;fillSettings(j.settings);$('ver').textContent='v'+j.version;$('dataDir').textContent='Dữ liệu: '+j.dataDir;
+    if(!j.local){$('footer').classList.add('hidden');$('rPinRow').classList.add('hidden');$('rOn').disabled=true}}
+  const busy=['preparing','starting','running','stopping'].includes(j.phase);
+  const P={idle:['p-idle','Đang tắt'],preparing:['p-wait','Đang chuẩn bị'],starting:['p-wait','Đang khởi động'],running:['p-run','Đang chạy'],stopping:['p-wait','Đang tắt server'],error:['p-err','Lỗi']}[j.phase]||['p-idle',j.phase];
+  $('pill').className='pill '+P[0];$('pill').textContent=P[1];
+  $('detail').textContent=j.detail?(j.detail+(j.pct>=0?' – '+j.pct+'%':'')):'';
+  $('bStart').classList.toggle('hidden',busy);$('bStop').classList.toggle('hidden',!busy);$('bStop').disabled=j.phase==='stopping';
+  const bar=$('bar');bar.classList.toggle('hidden',!(j.phase==='preparing'||j.phase==='starting'||j.phase==='stopping'));
+  bar.classList.toggle('ind',!(j.pct>=0));bar.firstElementChild.style.width=j.pct>=0?j.pct+'%':'';
+  $('errBox').classList.toggle('hidden',!j.error);$('errBox').textContent=j.error?'⚠ '+j.error:'';
+  const g=j.geyser;$('geyBox').classList.toggle('hidden',!g.problem);$('geyBox').textContent=g.problem?'⚠ '+g.problem:'';
+  const vb=$('verBox');
+  if(j.phase==='running'&&j.activeVer){vb.classList.remove('hidden');
+    vb.innerHTML=`☕ <b>Java:</b> dùng bản <b>${esc(j.activeVer)}</b> trong TLauncher (bản khác cũng thường vào được nhờ ViaVersion/ViaBackwards). `+
+      (g.checked?`📱 <b>Bedrock:</b> cần bản <b>${esc(g.bedrockFrom)}${g.bedrockTo&&g.bedrockTo!==g.bedrockFrom?' – '+esc(g.bedrockTo):''}</b>. APK cũ hơn sẽ báo “Outdated client” – hãy cập nhật Minecraft.`:'📱 <b>Bedrock:</b> cập nhật Minecraft bản mới nhất.');}
+  else vb.classList.add('hidden');
+  document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('on',b.dataset.m===j.settings.netMode));
+  $('netPanel').innerHTML=netPanel();$('share').innerHTML=share();
+  appendLog($('srvLog'),j.srvLog,srvSeq===0||(j.srvLog.length&&j.srvLog[0].seq<=srvSeq));if(j.srvLog&&j.srvLog.length)srvSeq=j.srvLog[j.srvLog.length-1].seq;
+  appendLog($('netLog'),j.netLog,netSeq===0||(j.netLog.length&&j.netLog[0].seq<=netSeq));if(j.netLog&&j.netLog.length)netSeq=j.netLog[j.netLog.length-1].seq;
+  // người chơi
+  $('onlineCount').textContent='('+j.players.length+')';
+  $('online').innerHTML=tbl(j.players.map(p=>`<tr><td>${p.bedrock?'📱':'☕'} ${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('op','${esc(p.name)}')">OP</button> <button class="copy" onclick="playerAct('kick','${esc(p.name)}')">Kick</button></td></tr>`),j.phase==='running'?'Chưa có ai online':'Server chưa chạy');
+  if(document.activeElement!==$('wlToggle'))$('wlToggle').checked=j.whitelistOn;
+  $('wlist').innerHTML=tbl(j.whitelist.map(p=>`<tr><td>${p.name.startsWith('.')?'📱':'☕'} ${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('whitelist-remove','${esc(p.name)}',${p.name.startsWith('.')})">Xoá</button></td></tr>`),'Danh sách trống');
+  $('ops').innerHTML=tbl(j.ops.map(p=>`<tr><td>${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('deop','${esc(p.name)}')">Bỏ OP</button></td></tr>`),'Chưa có OP');
+  // world
+  const ws=$('worldSel');if(document.activeElement!==ws){const names=[...new Set([...(j.worlds||[]),j.settings.level])];ws.innerHTML=names.map(n=>`<option ${n===j.settings.level?'selected':''}>${esc(n)}</option>`).join('')}
+  $('backups').innerHTML=tbl((j.backups||[]).map(b=>`<tr><td>${esc(b.name)}</td><td class="mute">${(b.size/1e6).toFixed(1)} MB · ${esc(b.time)}</td><td style="text-align:right"><a class="copy" style="color:var(--blue)" href="/api/backup/download?name=${encodeURIComponent(b.name)}">Tải về</a> <button class="copy" onclick="restore('${esc(b.name)}')">Khôi phục</button></td></tr>`),'Chưa có bản sao lưu');
+  $('ramHint').textContent=j.systemRAM?'(máy có '+(j.systemRAM/1024).toFixed(1)+' GB)':'';
+  // điều khiển từ xa
+  const ri=$('rInfo');
+  if(j.settings.remoteEnabled&&j.local){ri.classList.remove('hidden');const u='http://'+j.lanIP+':25600';
+    ri.innerHTML=`<div style="flex:1"><div>Địa chỉ: <span class="big">${esc(u)}</span></div><div>Mã PIN: <span class="big">${esc(j.settings.remotePin)}</span></div><div class="mute small">Mở app Crossplay Host trên điện thoại → nhập địa chỉ + PIN (hoặc quét QR). Nhớ bấm 🛡 Mở tường lửa Windows.</div></div><img alt="QR" src="/api/qr?text=${encodeURIComponent(u)}">`}
+  else ri.classList.add('hidden');
+}
+poll();setInterval(poll,1000);
+</script>
+</body>
+</html>

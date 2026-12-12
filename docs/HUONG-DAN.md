@@ -1,0 +1,48 @@
+# Crossplay Host – Hướng dẫn sử dụng
+
+Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Minecraft Bedrock (điện thoại)** chơi chung một world.
+
+## Mở server lần đầu
+1. Giải nén `CrossplayHost-Windows.zip` vào một thư mục riêng, ví dụ `D:\CrossplayHost`. Không chạy thẳng từ trong file zip.
+2. Chạy `CrossplayHost.exe`. Một cửa sổ đen (đừng tắt nó) và cửa sổ giao diện sẽ cùng mở ra.
+   - Nếu Windows hiện "Windows protected your PC", bấm **More info → Run anyway**.
+3. Bấm **🛡 Mở tường lửa Windows** ở cuối trang và chọn **Yes**. Chỉ cần làm một lần.
+4. Bấm **▶ Mở server**. Lần đầu app tự tải khoảng 200 MB (Java, server Paper, Geyser, Floodgate, ViaVersion), sau đó khởi động mất 1–2 phút.
+5. Khi trạng thái là **Đang chạy**, gửi địa chỉ ở khung **📨 Gửi cho bạn bè** cho các bạn.
+
+## Chọn chế độ mạng
+| Chế độ | Khi nào dùng | Cần làm gì |
+|---|---|---|
+| 🏠 **Cùng mạng (LAN)** | Mọi người dùng chung một Wi-Fi | Không cần làm gì thêm |
+| 🌍 **playit.gg** | Bạn bè ở nhà khác hoặc dùng 4G | Lần đầu bấm **Mở trang liên kết playit.gg**, tạo tài khoản miễn phí rồi bấm **Approve**. Nếu địa chỉ không tự hiện, tạo 2 tunnel theo hướng dẫn trong app |
+| 🔧 **Mở port** | Router nhà bạn cho phép mở port | App tự thử mở port qua UPnP. Nếu không được, mở tay 4 port theo hướng dẫn, rồi bấm **Kiểm tra port** |
+
+Đổi chế độ không cần tắt server. Khi chọn một trong hai chế độ "khác mạng", **whitelist tự bật**: vào tab **👥 Người chơi** để thêm tên bạn bè.
+
+## Vào game
+**Điện thoại (Bedrock):**
+1. Chơi → tab **Máy chủ (Servers)** → **Thêm máy chủ**.
+2. Nhập địa chỉ và cổng như trên màn hình.
+3. ⚠ **Đừng** bấm vào mục "Trò chơi LAN" ở tab Bạn bè.
+4. Minecraft phải **đăng nhập tài khoản Microsoft (Xbox)** và là **bản mới**: app hiện bản Bedrock cần dùng, ví dụ 26.40–26.70.
+
+**Máy tính (TLauncher):**
+1. Chọn đúng bản Minecraft như app ghi (ví dụ 26.3). Nhờ ViaVersion, các bản gần đó cũng thường vào được.
+2. Vào **Nhiều người chơi**:
+   - Cùng Wi-Fi: server tự hiện trong mục LAN. Trên chính máy chạy server thì thêm địa chỉ `localhost`.
+   - Khác mạng: nhập địa chỉ Java mà bạn gửi.
+
+## Whitelist và quản trị
+- **Java:** nhập đúng tên trong TLauncher.
+- **Bedrock:** chọn "Bedrock", nhập gamertag Xbox, không cần dấu chấm. Trong game, tên họ có dấu chấm ở đầu, ví dụ `.TenXbox`.
+- **OP / Kick:** dùng ngay trong danh sách người online.
+
+## World
+- **💾 Sao lưu ngay** làm được cả khi server đang chạy. File backup nằm trong `CrossplayHost-data\backups`.
+- **Khôi phục:** tắt server, rồi bấm **Khôi phục** ở bản sao lưu cần dùng, hoặc chọn một file `.zip` world của bạn.
+
+## Tắt server
+Bấm **■ Tắt server** và đợi chữ "Đang tắt" biến mất, rồi mới đóng cửa sổ đen. Bấm tắt trước như vậy thì world được lưu đầy đủ.
+
+## Điều khiển từ điện thoại
+Tab **📱 Điều khiển từ xa** → bật lên → dùng địa chỉ `http://IP-máy:25600` và mã PIN 6 số. Mở bằng app Crossplay Host trên Android hoặc bằng trình duyệt điện thoại, khi điện thoại dùng chung Wi-Fi với máy tính.

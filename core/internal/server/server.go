@@ -1,0 +1,466 @@
+// Package server chạy và điều khiển tiến trình Paper (kèm Geyser/Floodgate).
+package server
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"crossplay/internal/logbuf"
+)
+
+type State string
+
+const (
+	Stopped  State = "stopped"
+	Starting State = "starting"
+	Running  State = "running"
+	Stopping State = "stopping"
+)
+
+// GeyserInfo: kết quả kiểm tra Geyser sau khi server chạy.
+type GeyserInfo struct {
+	OK          bool   `json:"ok"`
+	Checked     bool   `json:"checked"`
+	Version     string `json:"version"`
+	JavaRange   string `json:"javaRange"`
+	BedrockFrom string `json:"bedrockFrom"`
+	BedrockTo   string `json:"bedrockTo"`
+	Problem     string `json:"problem"`
+}
+
+type Player struct {
+	Name    string `json:"name"`
+	Bedrock bool   `json:"bedrock"`
+}
+
+// Options cho một lần khởi động.
+type Options struct {
+	Dir        string
+	Java       string
+	Jar        string
+	RAMMB      int
+	Props      map[string]string
+	GeyserCfg  GeyserConfig
+	ExtraFlags []string
+}
+
+type Server struct {
+	Log *logbuf.Buffer
+
+	mu         sync.Mutex
+	state      State
+	cmd        *exec.Cmd
+	stdin      io.WriteCloser
+	done       chan struct{}
+	stopReq    bool
+	exitErr    string
+	players    map[string]Player
+	geyser     GeyserInfo
+	opts       Options
+	reloadSent bool
+
+	// OnReady được gọi (trong goroutine riêng) khi server báo "Done".
+	OnReady func()
+	// OnExit được gọi khi tiến trình kết thúc.
+	OnExit func(unexpected bool)
+	// HideWindow tuỳ nền tảng.
+	Prepare func(*exec.Cmd)
+}
+
+func New(log *logbuf.Buffer) *Server {
+	if log == nil {
+		log = logbuf.New(100, nil)
+	}
+	return &Server{Log: log, state: Stopped, players: map[string]Player{}}
+}
+
+func (s *Server) State() State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state
+}
+
+func (s *Server) Geyser() GeyserInfo {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.geyser
+}
+
+func (s *Server) LastExitError() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.exitErr
+}
+
+func (s *Server) Players() []Player {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Player, 0, len(s.players))
+	for _, p := range s.players {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out
+}
+
+// Start chuẩn bị file cấu hình và chạy Paper. Trả lỗi ngay nếu không chạy được.
+func (s *Server) Start(o Options) error {
+	s.mu.Lock()
+	if s.state != Stopped {
+		s.mu.Unlock()
+		return errors.New("server đang chạy")
+	}
+	s.state = Starting
+	s.stopReq, s.exitErr, s.reloadSent = false, "", false
+	s.players = map[string]Player{}
+	s.geyser = GeyserInfo{}
+	s.opts = o
+	s.done = make(chan struct{})
+	s.mu.Unlock()
+
+	fail := func(err error) error {
+		s.mu.Lock()
+		s.state = Stopped
+		close(s.done)
+		s.mu.Unlock()
+		return err
+	}
+	if err := os.MkdirAll(o.Dir, 0o755); err != nil {
+		return fail(err)
+	}
+	os.WriteFile(filepath.Join(o.Dir, "eula.txt"), []byte("# https://aka.ms/MinecraftEULA\neula=true\n"), 0o644)
+	if err := WriteProperties(filepath.Join(o.Dir, "server.properties"), o.Props); err != nil {
+		return fail(err)
+	}
+	// Nếu Geyser đã có config (từ lần trước) thì chỉnh luôn trước khi chạy.
+	if PatchGeyserConfig(o.Dir, o.GeyserCfg) {
+		s.mu.Lock()
+		s.reloadSent = true // không cần reload sau khi chạy
+		s.mu.Unlock()
+	}
+
+	args := []string{"-Xms512M", fmt.Sprintf("-Xmx%dM", o.RAMMB),
+		"-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200",
+		"-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
+		"-Dterminal.jline=false", "-Dterminal.ansi=false"}
+	args = append(args, o.ExtraFlags...)
+	args = append(args, "-jar", filepath.Base(o.Jar), "--nogui")
+	cmd := exec.Command(o.Java, args...)
+	cmd.Dir = o.Dir
+	if s.Prepare != nil {
+		s.Prepare(cmd)
+	}
+	stdin, _ := cmd.StdinPipe()
+	pr, pw := io.Pipe()
+	cmd.Stdout, cmd.Stderr = pw, pw
+	s.Log.Addf("[Crossplay] Khởi động: java -Xmx%dM -jar %s", o.RAMMB, filepath.Base(o.Jar))
+	if err := cmd.Start(); err != nil {
+		return fail(fmt.Errorf("không chạy được Java: %w", err))
+	}
+	s.mu.Lock()
+	s.cmd, s.stdin = cmd, stdin
+	s.mu.Unlock()
+
+	go func() {
+		sc := bufio.NewScanner(pr)
+		sc.Buffer(make([]byte, 64<<10), 1<<20)
+		for sc.Scan() {
+			line := sc.Text()
+			if s.inspect(line) {
+				s.Log.Add(line)
+			}
+		}
+	}()
+	go func() {
+		err := cmd.Wait()
+		pw.Close()
+		s.mu.Lock()
+		unexpected := !s.stopReq
+		if unexpected {
+			msg := "server đã tắt bất ngờ"
+			if err != nil {
+				msg += " (" + err.Error() + ")"
+			}
+			s.exitErr = msg + ". Xem nhật ký Server để biết lý do."
+		}
+		s.state = Stopped
+		s.cmd, s.stdin = nil, nil
+		s.players = map[string]Player{}
+		close(s.done)
+		cb := s.OnExit
+		s.mu.Unlock()
+		s.Log.Addf("[Crossplay] Server đã tắt.")
+		if cb != nil {
+			cb(unexpected)
+		}
+	}()
+	return nil
+}
+
+var (
+	doneRe      = regexp.MustCompile(`\]: Done \([0-9.,]+s\)! For help`)
+	joinRe      = regexp.MustCompile(`\]: (?:\[[^\]]*\] )?([.\w*-]{1,32}) joined the game`)
+	leftRe      = regexp.MustCompile(`\]: (?:\[[^\]]*\] )?([.\w*-]{1,32}) left the game`)
+	listRe      = regexp.MustCompile(`There are (\d+) of a max of (\d+) players online:(.*)$`)
+	geyserVerRe = regexp.MustCompile(`running Geyser version (\S+).*\(Java: ([^,]+), Bedrock: ([0-9.]+)(?: - ([0-9.]+))?\)`)
+)
+
+// inspect đọc từng dòng log; trả false nếu dòng nên ẩn khỏi nhật ký (lệnh "list" tự động).
+func (s *Server) inspect(line string) bool {
+	switch {
+	case doneRe.MatchString(line):
+		s.mu.Lock()
+		first := s.state == Starting
+		if first {
+			s.state = Running
+		}
+		needReload := !s.reloadSent
+		s.reloadSent = true
+		cfg := s.opts.GeyserCfg
+		dir := s.opts.Dir
+		cb := s.OnReady
+		s.mu.Unlock()
+		if first {
+			go func() {
+				if needReload && PatchGeyserConfig(dir, cfg) {
+					// Lần đầu: Geyser vừa tạo config mặc định → chỉnh rồi reload.
+					s.Log.Addf("[Crossplay] Cấu hình Geyser lần đầu (Floodgate, RakNet + NetherNet) rồi reload.")
+					s.Command("geyser reload")
+					time.Sleep(4 * time.Second)
+				}
+				s.Command("geyser version")
+				if cb != nil {
+					cb()
+				}
+			}()
+		}
+	case strings.Contains(line, "Started Geyser on UDP port"):
+		s.mu.Lock()
+		s.geyser.OK, s.geyser.Problem = true, ""
+		s.mu.Unlock()
+	case strings.Contains(line, "Unable to set up encryption"):
+		s.setGeyserProblem("Geyser không kết nối được dịch vụ Microsoft nên đã tắt (máy cần có Internet khi bật server). Người chơi Bedrock sẽ không vào được.")
+	case strings.Contains(line, "Disabling Geyser") || strings.Contains(line, "[Geyser-Spigot] Shutting down Geyser"):
+		s.mu.Lock()
+		running := s.state == Starting
+		s.mu.Unlock()
+		if running {
+			s.setGeyserProblem("Geyser không chạy được với phiên bản server này nên người chơi Bedrock sẽ không vào được. Hãy chọn phiên bản có chữ \"khuyên dùng\".")
+		}
+	case strings.Contains(line, "Loading a newer configuration than is supported"):
+		os.WriteFile(filepath.Join(s.opts.Dir, ".reset-config"), []byte("1"), 0o644)
+	}
+	if m := geyserVerRe.FindStringSubmatch(line); m != nil {
+		s.mu.Lock()
+		s.geyser.Checked = true
+		s.geyser.Version, s.geyser.JavaRange, s.geyser.BedrockFrom, s.geyser.BedrockTo = m[1], strings.TrimSpace(m[2]), m[3], m[4]
+		if s.geyser.BedrockTo == "" {
+			s.geyser.BedrockTo = m[3]
+		}
+		s.mu.Unlock()
+	}
+	if m := joinRe.FindStringSubmatch(line); m != nil {
+		s.mu.Lock()
+		s.players[m[1]] = Player{Name: m[1], Bedrock: strings.HasPrefix(m[1], ".")}
+		s.mu.Unlock()
+	}
+	if m := leftRe.FindStringSubmatch(line); m != nil {
+		s.mu.Lock()
+		delete(s.players, m[1])
+		s.mu.Unlock()
+	}
+	if m := listRe.FindStringSubmatch(line); m != nil {
+		ps := map[string]Player{}
+		for _, n := range strings.Split(m[3], ",") {
+			n = strings.TrimSpace(n)
+			if n != "" {
+				ps[n] = Player{Name: n, Bedrock: strings.HasPrefix(n, ".")}
+			}
+		}
+		s.mu.Lock()
+		s.players = ps
+		s.mu.Unlock()
+		return false
+	}
+	return true
+}
+
+func (s *Server) setGeyserProblem(p string) {
+	s.mu.Lock()
+	s.geyser.OK, s.geyser.Problem = false, p
+	s.mu.Unlock()
+	s.Log.Addf("[Crossplay] CẢNH BÁO: %s", p)
+}
+
+// Command gửi lệnh vào console server.
+func (s *Server) Command(c string) error {
+	c = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(c), "/"))
+	if c == "" || strings.ContainsAny(c, "\r\n") {
+		return errors.New("lệnh không hợp lệ")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stdin == nil {
+		return errors.New("server chưa chạy")
+	}
+	_, err := io.WriteString(s.stdin, c+"\n")
+	return err
+}
+
+// RefreshPlayers gửi "list" (kết quả được đọc trong inspect, không hiện ra log).
+func (s *Server) RefreshPlayers() {
+	if s.State() == Running {
+		s.Command("list")
+	}
+}
+
+// Stop gửi "stop" để lưu world, chờ tối đa timeout rồi mới buộc dừng.
+func (s *Server) Stop(timeout time.Duration) {
+	s.mu.Lock()
+	if s.state == Stopped {
+		s.mu.Unlock()
+		return
+	}
+	s.stopReq = true
+	s.state = Stopping
+	cmd, stdin, done := s.cmd, s.stdin, s.done
+	s.mu.Unlock()
+	if stdin != nil {
+		io.WriteString(stdin, "stop\n")
+	}
+	select {
+	case <-done:
+	case <-time.After(timeout):
+		s.Log.Addf("[Crossplay] Server không tự tắt sau %v – buộc dừng.", timeout)
+		if cmd != nil && cmd.Process != nil {
+			cmd.Process.Kill()
+		}
+		<-done
+	}
+}
+
+func (s *Server) Wait() {
+	s.mu.Lock()
+	d := s.done
+	s.mu.Unlock()
+	if d != nil {
+		<-d
+	}
+}
+
+// ----------------------------------------------------------- whitelist/op
+
+type NamedEntry struct {
+	Name string `json:"name"`
+	UUID string `json:"uuid"`
+}
+
+func ReadNameList(dir, file string) []NamedEntry {
+	var out []NamedEntry
+	b, err := os.ReadFile(filepath.Join(dir, file))
+	if err == nil {
+		json.Unmarshal(b, &out)
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out
+}
+
+// ------------------------------------------------------------- properties
+
+func WriteProperties(path string, set map[string]string) error {
+	var lines []string
+	if b, err := os.ReadFile(path); err == nil {
+		lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
+	}
+	done := map[string]bool{}
+	for i, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), "#") {
+			continue
+		}
+		k, _, ok := strings.Cut(l, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		if v, ok := set[k]; ok {
+			lines[i] = k + "=" + escapeProp(v)
+			done[k] = true
+		}
+	}
+	for len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	keys := make([]string, 0, len(set))
+	for k := range set {
+		if !done[k] {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		lines = append(lines, k+"="+escapeProp(set[k]))
+	}
+	return os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+}
+
+func ReadProperty(path, key string) string {
+	b, _ := os.ReadFile(path)
+	for _, l := range strings.Split(string(b), "\n") {
+		k, v, ok := strings.Cut(strings.TrimRight(l, "\r"), "=")
+		if ok && strings.TrimSpace(k) == key {
+			return unescapeProp(v)
+		}
+	}
+	return ""
+}
+
+func escapeProp(v string) string {
+	var sb strings.Builder
+	for _, r := range v {
+		switch {
+		case r == '\\':
+			sb.WriteString(`\\`)
+		case r < 0x20 || r > 0x7e:
+			if r > 0xffff {
+				r = '?'
+			}
+			fmt.Fprintf(&sb, `\u%04x`, r)
+		default:
+			sb.WriteRune(r)
+		}
+	}
+	return sb.String()
+}
+
+func unescapeProp(v string) string {
+	if !strings.Contains(v, `\`) {
+		return v
+	}
+	var sb strings.Builder
+	for i := 0; i < len(v); i++ {
+		if v[i] == '\\' && i+5 < len(v)+0 && v[i+1] == 'u' && i+6 <= len(v) {
+			if n, err := strconv.ParseUint(v[i+2:i+6], 16, 32); err == nil {
+				sb.WriteRune(rune(n))
+				i += 5
+				continue
+			}
+		}
+		if v[i] == '\\' && i+1 < len(v) {
+			i++
+		}
+		sb.WriteByte(v[i])
+	}
+	return sb.String()
+}
