@@ -27,6 +27,14 @@
 - Đóng cửa sổ đen thì Windows chỉ cho khoảng 5 giây để dọn dẹp, có thể không kịp lưu world. Hãy bấm **Tắt server** trước.
 - Cửa sổ giao diện dùng Edge chế độ app. Không có Edge thì mở bằng trình duyệt mặc định.
 
+## Chạy 24/7
+- Chỉ chạy được khi **máy tính bật suốt**. Chạy khi mở Windows dùng khoá Registry `HKCU\...\Run`, nên cần **đăng nhập** Windows (không chạy ở màn hình đăng nhập). Chưa có chế độ Windows Service.
+- Phát hiện treo bằng cách ping status Java (TCP 25565) mỗi 30 giây, hỏng 6 lần liên tiếp mới buộc dừng; **buộc dừng không lưu world** nên có thể mất vài phút dữ liệu gần nhất (Paper tự lưu định kỳ).
+- Khi Windows khởi động lại hoặc mất điện, `CrossplayHost.exe` bị tắt đột ngột: không lưu world kịp. Hãy bật sao lưu tự động.
+- playit/UPnP: IP công cộng hoặc router có thể đổi sau khi mất điện; địa chỉ playit thường giữ nguyên.
+- Chưa có thông báo (email/điện thoại) khi server sập; chỉ thấy trong giao diện và log.
+- Đã kiểm tra tự động trên Linux (giết Java → tự mở lại; sập 6 lần → dừng; Tắt huỷ lần chờ; Thoát sạch tiến trình). **Chưa kiểm tra** phần Windows: chống ngủ, chạy khi đăng nhập, ẩn cửa sổ đen.
+
 ## Plugin
 - Plugin lấy từ Modrinth (loader Paper/Spigot/Bukkit). App ưu tiên bản ghi rõ hỗ trợ phiên bản server, nếu không có thì lấy bản mới nhất và báo người dùng.
 - Đã thử: EssentialsX 2.22.0 bật được trên Paper 26.3 nhưng báo "unsupported server version". WorldGuard + WorldEdit tự cài đúng phụ thuộc.

@@ -121,3 +121,16 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 | J3 | Chia sẻ → Thêm vào MH chính → mở từ biểu tượng | Mở toàn màn hình, có icon Crossplay |
 | J4 | Bấm ➕ Thêm vào Minecraft (nếu iPhone có Minecraft) | Minecraft mở và thêm server (chưa chắc chắn trên iOS) |
 | J5 | iPhone 6 (iOS 12) | Trang hiển thị và bấm được nút (kiểm tra tương thích Safari 12) |
+
+## K. Chạy 24/7 (Windows)
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| K1 | Tab 🕒 24/7: tick "Tự khởi động lại", Lưu. Mở Task Manager → kết thúc tiến trình `java.exe` | Log: "Server sập… Tự khởi động lại sau 5s", sau ~1 phút server chạy lại, mục "Tự khởi động lại" tăng 1 |
+| K2 | Kết thúc `java.exe` liên tục 6 lần trong 15 phút | Lần thứ 6: báo lỗi đỏ, **không** tự mở lại nữa. Bấm ▶ Mở server thì chạy lại bình thường |
+| K3 | Kết thúc `java.exe` rồi bấm ■ Tắt server trong vòng 5 giây | Server không tự mở lại |
+| K4 | Chờ 2–3 phút khi server đang chạy | Hiện TPS (vd. 19.8 / 20). Dòng `TPS from last…` không hiện trong Log Server |
+| K5 | Đặt "Khởi động lại mỗi ngày" = giờ hiện tại + 2 phút, khi có người chơi | Người chơi nhận tin "khởi động lại sau 1 phút", rồi server lưu world và mở lại |
+| K6 | Đặt "Sao lưu mỗi 1 giờ", giữ 2 bản. Chờ 3 giờ (hoặc đổi giờ hệ thống) | Có tối đa 2 bản sao lưu tự động; bản tự tạo và bản tải lên không bị xoá |
+| K7 | Tick "Chạy khi đăng nhập Windows" + "Tự mở server". Đăng xuất rồi đăng nhập lại | Không hiện cửa sổ đen; ~1–2 phút sau điện thoại vào được server. Bấm đúp exe thì mở giao diện |
+| K8 | Tick "Không cho máy ngủ", để máy 30 phút không động vào (cài sleep sau 10 phút) | Máy không ngủ, màn hình có thể tắt, người chơi không bị văng |
+| K9 | ⏻ Thoát Crossplay Host | Server lưu world và tắt, không còn `java.exe` trong Task Manager |

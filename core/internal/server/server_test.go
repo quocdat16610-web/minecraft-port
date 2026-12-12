@@ -1,10 +1,12 @@
 package server
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPatchGeyserConfig(t *testing.T) {
@@ -83,5 +85,72 @@ func TestBackupRestore(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir2, "world", "region", "r.0.0.mca")); string(b) != "y" {
 		t.Error("content")
+	}
+}
+
+func TestParseTPS(t *testing.T) {
+	cases := map[string]float64{
+		"*20.0, *20.0, 19.8, 19.9": 20.0, // 5s, 1m, 5m, 15m → lấy 1m
+		"19.5, 18.0, 20.0, 20.0":   18.0,
+		"20.0, 20.0, 20.0":         20.0, // dạng cũ 1m, 5m, 15m
+	}
+	for in, want := range cases {
+		got, ok := ParseTPS(in)
+		if !ok || got != want {
+			t.Errorf("%q → %v %v, want %v", in, got, ok, want)
+		}
+	}
+	if _, ok := ParseTPS("abc"); ok {
+		t.Error("garbage parsed")
+	}
+	s := New(nil)
+	s.state = Running
+	s.startedAt = time.Now().Add(-time.Hour)
+	if s.inspect("[10:00:00 INFO]: TPS from last 5s, 1m, 5m, 15m: *20.0, *19.5, *20.0, *20.0") {
+		t.Error("tps line should be hidden")
+	}
+	up, tps := s.Health()
+	if tps != 19.5 || up < 59*time.Minute {
+		t.Errorf("health %v %v", up, tps)
+	}
+}
+
+func TestPingJava(t *testing.T) {
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				buf := make([]byte, 64)
+				c.Read(buf)
+				c.Write([]byte(`\x00{"version":{"name":"Paper 26.3"}}`))
+				c.Close()
+			}(c)
+		}
+	}()
+	if err := PingJava(ln.Addr().String(), time.Second); err != nil {
+		t.Fatal(err)
+	}
+	// server "treo": nhận kết nối nhưng không trả lời
+	hang, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer hang.Close()
+	go func() {
+		for {
+			c, err := hang.Accept()
+			if err != nil {
+				return
+			}
+			_ = c
+		}
+	}()
+	if err := PingJava(hang.Addr().String(), 300*time.Millisecond); err == nil {
+		t.Error("hung server should fail ping")
+	}
+	if err := PingJava("127.0.0.1:1", 300*time.Millisecond); err == nil {
+		t.Error("closed port should fail")
 	}
 }

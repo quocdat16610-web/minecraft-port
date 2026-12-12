@@ -7,10 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const createNoWindow = 0x08000000
@@ -93,3 +95,69 @@ func OpenFirewall(dataDir, appExe, javaExe, playitExe string) error {
 	}
 	return nil
 }
+
+// ---------------------------------------------------------------- 24/7
+
+var awakeCh chan bool
+
+// KeepAwake: bật/tắt chế độ không cho Windows tự ngủ khi server đang chạy (màn hình vẫn được tắt).
+// SetThreadExecutionState chỉ có tác dụng trong thời gian luồng gọi nó còn sống, nên dùng một luồng riêng.
+func KeepAwake(on bool) {
+	if awakeCh == nil {
+		awakeCh = make(chan bool, 4)
+		go func() {
+			runtime.LockOSThread()
+			k32 := windows.NewLazySystemDLL("kernel32.dll")
+			set := k32.NewProc("SetThreadExecutionState")
+			const esContinuous, esSystemRequired = 0x80000000, 0x00000001
+			for v := range awakeCh {
+				if v {
+					set.Call(uintptr(esContinuous | esSystemRequired))
+				} else {
+					set.Call(uintptr(esContinuous))
+				}
+			}
+		}()
+	}
+	awakeCh <- on
+}
+
+const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
+
+// SetAutostart: chạy Crossplay Host (chế độ ngầm) mỗi khi đăng nhập Windows.
+func SetAutostart(on bool, exe string) error {
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKey, registry.SET_VALUE|registry.QUERY_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	if !on {
+		if err := k.DeleteValue("CrossplayHost"); err != nil && err != registry.ErrNotExist {
+			return err
+		}
+		return nil
+	}
+	return k.SetStringValue("CrossplayHost", `"`+exe+`" --background`)
+}
+
+func AutostartEnabled() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	_, _, err = k.GetStringValue("CrossplayHost")
+	return err == nil
+}
+
+// HideConsole ẩn cửa sổ đen (chế độ chạy ngầm). Mở lại giao diện bằng cách chạy lại CrossplayHost.exe.
+func HideConsole() {
+	k32 := windows.NewLazySystemDLL("kernel32.dll")
+	u32 := windows.NewLazySystemDLL("user32.dll")
+	hwnd, _, _ := k32.NewProc("GetConsoleWindow").Call()
+	if hwnd != 0 {
+		u32.NewProc("ShowWindow").Call(hwnd, 0) // SW_HIDE
+	}
+}
+
+func AutostartSupported() bool { return true }

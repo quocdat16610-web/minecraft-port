@@ -61,4 +61,5 @@ cd core && CROSSPLAY_DATA=/tmp/cxh CROSSPLAY_NO_WINDOW=1 go run ./cmd/crossplay
 - [x] APK v2: chạy server trên điện thoại (cùng mạng, thử nghiệm) + GitHub Actions build JRE 25 Android và app
 - [x] Cài plugin từ Modrinth ngay trong app (tab 🧩 Plugin)
 - [x] iPhone: điều khiển qua Safari / PWA (tương thích iOS 12)
+- [x] Chạy 24/7: tự khởi động lại khi sập/treo, chạy khi mở Windows, chống ngủ, sao lưu và khởi động lại theo lịch, hiện TPS
 - [ ] APK v3: playit trên điện thoại (build playit cho aarch64-linux-android)

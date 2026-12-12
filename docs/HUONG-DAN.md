@@ -38,6 +38,15 @@ Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Mine
 - **Bedrock:** chọn "Bedrock", nhập gamertag Xbox, không cần dấu chấm. Trong game, tên họ có dấu chấm ở đầu, ví dụ `.TenXbox`.
 - **OP / Kick:** dùng ngay trong danh sách người online.
 
+## Chạy 24/7 (tab 🕒 24/7)
+- **Tự khởi động lại** khi server sập hoặc treo (Crossplay kiểm tra server mỗi 30 giây; không phản hồi ~3 phút thì buộc dừng và mở lại). Nếu sập hơn 5 lần trong 15 phút, app dừng thử lại và báo lỗi để không lặp vô hạn. Bấm ▶ Mở server để thử lại.
+- **Tự mở server** khi chạy Crossplay Host + **Chạy khi đăng nhập Windows** (chạy ngầm, không hiện cửa sổ đen): bật máy là server tự lên. Muốn mở lại giao diện thì bấm đúp `CrossplayHost.exe`. Muốn thoát hẳn thì bấm **⏻ Thoát Crossplay Host**.
+- **Không cho máy ngủ** khi server đang chạy.
+- **Khởi động lại hằng ngày** (vd. 04:30): báo người chơi trước 1 phút, lưu world rồi mở lại.
+- **Sao lưu tự động** mỗi N giờ, giữ lại số bản mới nhất bạn chọn.
+- Trang này còn hiện thời gian chạy liên tục, TPS (độ mượt, tối đa 20), số lần tự khởi động lại và lần sao lưu gần nhất.
+- **Điều kiện để thật sự 24/7:** máy tính phải bật suốt, cắm điện, đã đăng nhập Windows (có thể đặt tự đăng nhập), và đặt Nguồn → "Không bao giờ ngủ khi cắm điện". Mất điện hoặc mất mạng thì server dừng.
+
 ## Plugin (thêm tính năng cho cả nhóm)
 Tab **🧩 Plugin**: chọn plugin gợi ý hoặc tìm theo từ khoá → **Cài** → bấm **↻ Khởi động lại server**.
 - Plugin chạy trên server nên **cả TLauncher lẫn điện thoại** đều dùng được, không ai phải cài thêm gì.

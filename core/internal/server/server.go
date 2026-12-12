@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,6 +72,9 @@ type Server struct {
 	geyser     GeyserInfo
 	opts       Options
 	reloadSent bool
+	startedAt  time.Time // lúc tiến trình Java bắt đầu chạy
+	tps        float64   // TPS 1 phút gần nhất (0 = chưa biết)
+	tpsAt      time.Time
 
 	// OnReady được gọi (trong goroutine riêng) khi server báo "Done".
 	OnReady func()
@@ -175,6 +179,7 @@ func (s *Server) Start(o Options) error {
 	}
 	s.mu.Lock()
 	s.cmd, s.stdin = cmd, stdin
+	s.startedAt, s.tps = time.Now(), 0
 	s.mu.Unlock()
 
 	go func() {
@@ -218,6 +223,7 @@ var (
 	joinRe      = regexp.MustCompile(`\]: (?:\[[^\]]*\] )?([.\w*-]{1,32}) joined the game`)
 	leftRe      = regexp.MustCompile(`\]: (?:\[[^\]]*\] )?([.\w*-]{1,32}) left the game`)
 	listRe      = regexp.MustCompile(`There are (\d+) of a max of (\d+) players online:(.*)$`)
+	tpsRe       = regexp.MustCompile(`TPS from last [^:]*: (.*)$`)
 	geyserVerRe = regexp.MustCompile(`running Geyser version (\S+).*\(Java: ([^,]+), Bedrock: ([0-9.]+)(?: - ([0-9.]+))?\)`)
 )
 
@@ -285,6 +291,14 @@ func (s *Server) inspect(line string) bool {
 		delete(s.players, m[1])
 		s.mu.Unlock()
 	}
+	if m := tpsRe.FindStringSubmatch(line); m != nil {
+		if v, ok := ParseTPS(m[1]); ok {
+			s.mu.Lock()
+			s.tps, s.tpsAt = v, time.Now()
+			s.mu.Unlock()
+			return false
+		}
+	}
 	if m := listRe.FindStringSubmatch(line); m != nil {
 		ps := map[string]Player{}
 		for _, n := range strings.Split(m[3], ",") {
@@ -323,10 +337,105 @@ func (s *Server) Command(c string) error {
 	return err
 }
 
+// ParseTPS đọc dòng "*20.0, *20.0, 19.8, 19.9" của lệnh /tps (Paper: 5s, 1m, 5m, 15m) và trả về
+// giá trị 1 phút (số thứ hai; nếu chỉ có 3 số thì lấy số đầu).
+func ParseTPS(list string) (float64, bool) {
+	var vals []float64
+	for _, f := range strings.Split(list, ",") {
+		f = strings.TrimLeft(strings.TrimSpace(f), "*")
+		var v float64
+		if _, err := fmt.Sscanf(f, "%f", &v); err == nil {
+			vals = append(vals, v)
+		}
+	}
+	switch {
+	case len(vals) >= 4:
+		return vals[1], true
+	case len(vals) >= 1:
+		return vals[0], true
+	}
+	return 0, false
+}
+
+// Health: thời gian chạy và TPS (0 nếu chưa đọc được hoặc quá cũ).
+func (s *Server) Health() (uptime time.Duration, tps float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state == Stopped || s.startedAt.IsZero() {
+		return 0, 0
+	}
+	if time.Since(s.tpsAt) < 3*time.Minute {
+		tps = s.tps
+	}
+	return time.Since(s.startedAt), tps
+}
+
+// Kill buộc dừng ngay (không lưu world) – chỉ dùng khi server treo. OnExit sẽ báo "bất ngờ" để bộ giám sát khởi động lại.
+func (s *Server) Kill() {
+	s.mu.Lock()
+	cmd := s.cmd
+	s.mu.Unlock()
+	if cmd != nil && cmd.Process != nil {
+		cmd.Process.Kill()
+	}
+}
+
+// PingJava kiểm tra server Java trả lời lệnh status (TCP) – dùng để phát hiện server treo.
+func PingJava(addr string, timeout time.Duration) error {
+	c, err := net.DialTimeout("tcp", addr, timeout)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(timeout))
+	vi := func(v int) []byte {
+		var o []byte
+		for {
+			b := byte(v & 0x7f)
+			v >>= 7
+			if v != 0 {
+				o = append(o, b|0x80)
+			} else {
+				return append(o, b)
+			}
+		}
+	}
+	host := []byte("localhost")
+	hs := append(vi(0), vi(775)...)
+	hs = append(hs, vi(len(host))...)
+	hs = append(hs, host...)
+	hs = append(hs, 0x63, 0xdd, 0x01) // cổng 25565, next state = status
+	pkt := append(vi(len(hs)), hs...)
+	pkt = append(pkt, 0x01, 0x00) // status request
+	if _, err := c.Write(pkt); err != nil {
+		return err
+	}
+	buf := make([]byte, 4096)
+	var got []byte
+	for len(got) < 8192 {
+		n, err := c.Read(buf)
+		got = append(got, buf[:n]...)
+		if strings.Contains(string(got), `"version"`) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("không có phản hồi status: %w", err)
+		}
+	}
+	return errors.New("phản hồi status không hợp lệ")
+}
+
 // RefreshPlayers gửi "list" (kết quả được đọc trong inspect, không hiện ra log).
 func (s *Server) RefreshPlayers() {
 	if s.State() == Running {
 		s.Command("list")
+	}
+}
+
+// RefreshTPS gửi "tps" (Paper); dòng kết quả được đọc trong inspect và ẩn khỏi nhật ký.
+func (s *Server) RefreshTPS() {
+	if s.State() == Running {
+		s.Command("tps")
 	}
 }
 

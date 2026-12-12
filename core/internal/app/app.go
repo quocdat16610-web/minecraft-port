@@ -42,6 +42,13 @@ type Settings struct {
 	BedrockCompat string `json:"bedrockCompat"`
 	RemoteEnabled bool   `json:"remoteEnabled"`
 	RemotePIN     string `json:"remotePin"`
+	// Chạy 24/7
+	AutoRestart      bool   `json:"autoRestart"`      // tự khởi động lại khi server sập hoặc treo
+	AutoStartServer  bool   `json:"autoStartServer"`  // tự mở server khi chạy Crossplay Host
+	KeepAwake        bool   `json:"keepAwake"`        // không cho máy ngủ khi server đang chạy (Windows)
+	DailyRestart     string `json:"dailyRestart"`     // "HH:MM" hoặc rỗng
+	BackupEveryHours int    `json:"backupEveryHours"` // 0 = tắt
+	BackupKeep       int    `json:"backupKeep"`       // số bản sao lưu tự động giữ lại
 }
 
 func defaults() Settings {
@@ -74,6 +81,8 @@ type App struct {
 
 	Plugins *plugins.Manager
 
+	al always
+
 	srv    *server.Server
 	inst   *setup.Installer
 	playit *netmode.Playit
@@ -100,6 +109,7 @@ func New(base, appExe string, echo func(string)) *App {
 	a := &App{Base: base, ServerDir: filepath.Join(base, "server"), BackupDir: filepath.Join(base, "backups"), AppExe: appExe,
 		SrvLog: logbuf.New(2000, nil), NetLog: logbuf.New(800, echo), phase: "idle", pct: -1}
 	a.settings = defaults()
+	a.settings.AutoRestart, a.settings.KeepAwake, a.settings.BackupKeep = true, true, 7
 	if b, err := os.ReadFile(filepath.Join(base, "settings.json")); err == nil {
 		json.Unmarshal(b, &a.settings)
 	}
@@ -132,6 +142,7 @@ func New(base, appExe string, echo func(string)) *App {
 	a.lan = &netmode.LANAnnouncer{}
 	go a.lan.Run()
 	go a.playerLoop()
+	go a.watchdogLoop()
 	return a
 }
 
@@ -173,6 +184,9 @@ func (a *App) UpdateSettings(s Settings) error {
 	}
 	if !regexp.MustCompile(`^\d{6}$`).MatchString(s.RemotePIN) {
 		return errors.New("mã PIN phải gồm 6 chữ số")
+	}
+	if err := validateAlways(&s); err != nil {
+		return err
 	}
 	if s.BedrockCompat != "" && s.BedrockCompat != "26.30" {
 		return errors.New("lựa chọn phiên bản Bedrock không hợp lệ")
@@ -395,8 +409,13 @@ func (a *App) onServerExit(unexpected bool) {
 	stopping := a.stopping
 	a.mu.Unlock()
 	if unexpected && !stopping {
+		reason := a.srv.LastExitError()
+		if a.handleCrash(reason) {
+			a.setPhase("idle", "Server vừa sập – đang tự khởi động lại…")
+			return // giữ nguyên tunnel/port, chỉ khởi động lại server
+		}
 		a.stopNet()
-		a.fail(errors.New(a.srv.LastExitError()))
+		a.fail(errors.New(reason))
 		return
 	}
 	if !stopping {
@@ -558,5 +577,19 @@ func (a *App) Restart() {
 	a.Stop()
 	if err := a.Start(); err != nil {
 		a.fail(err)
+	}
+}
+
+// StartManual: người dùng bấm Mở server – cho phép tự khởi động lại trở lại nếu trước đó đã bỏ cuộc.
+func (a *App) StartManual() error {
+	a.resetCrashGiveUp()
+	return a.Start()
+}
+
+// AutoStartIfEnabled: gọi khi mở Crossplay Host (vd. sau khi Windows khởi động).
+func (a *App) AutoStartIfEnabled() {
+	if a.Settings().AutoStartServer {
+		a.SrvLog.Addf("[Crossplay] Tự động mở server theo cài đặt.")
+		a.Start()
 	}
 }

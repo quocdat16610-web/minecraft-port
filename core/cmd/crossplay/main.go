@@ -30,6 +30,12 @@ func main() {
 	if err := os.MkdirAll(base, 0o755); err != nil {
 		fatal("Không tạo được thư mục dữ liệu: " + err.Error())
 	}
+	background := false
+	for _, arg := range os.Args[1:] {
+		if arg == "--background" {
+			background = true // chạy ngầm: ẩn cửa sổ đen, không mở giao diện (dùng khi Windows tự khởi động)
+		}
+	}
 	url := "http://" + uiAddr
 	ln, err := net.Listen("tcp", uiAddr)
 	if err != nil {
@@ -44,6 +50,10 @@ func main() {
 	platform.KillChildrenOnExit()
 
 	a := app.New(base, exe, func(s string) { fmt.Println(s) })
+	if background {
+		platform.HideConsole()
+	}
+	a.AutoStartIfEnabled()
 	h := a.Handler(web.Handler())
 
 	fmt.Println("==========================================================")
@@ -52,6 +62,7 @@ func main() {
 	fmt.Println("Giao diện: " + url)
 	fmt.Println("Hãy bấm \"Tắt server\" trong giao diện trước khi đóng cửa sổ này")
 	fmt.Println("(đóng cửa sổ = tắt luôn server và tunnel).")
+	fmt.Println("Chạy 24/7: vào tab 🕒 24/7 để bật tự khởi động lại, chạy khi mở Windows, sao lưu theo lịch.")
 	fmt.Println()
 
 	go remoteListener(a, h)
@@ -63,7 +74,7 @@ func main() {
 		a.Stop()
 		os.Exit(0)
 	}()
-	if os.Getenv("CROSSPLAY_NO_WINDOW") == "" {
+	if os.Getenv("CROSSPLAY_NO_WINDOW") == "" && !background {
 		go func() {
 			time.Sleep(300 * time.Millisecond)
 			platform.OpenAppWindow(url, filepath.Join(base, "ui-profile"))

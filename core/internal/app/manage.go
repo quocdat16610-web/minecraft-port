@@ -261,6 +261,7 @@ func (a *App) Status(srvSince, netSince int) map[string]any {
 		"dataDir":     a.Base,
 		"systemRAM":   ram,
 		"platform":    runtime.GOOS,
+		"always":      a.alwaysStats(),
 	}
 }
 

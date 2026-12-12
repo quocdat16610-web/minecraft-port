@@ -160,13 +160,14 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 		writeJSON(w, map[string]any{"versions": v})
 	})
 	mux.HandleFunc("/api/start", post(func(w http.ResponseWriter, r *http.Request) {
-		if err := a.Start(); err != nil {
+		if err := a.StartManual(); err != nil {
 			writeErr(w, 400, err)
 			return
 		}
 		ok(w)
 	}))
 	mux.HandleFunc("/api/stop", post(func(w http.ResponseWriter, r *http.Request) {
+		a.CancelAutoRestart()
 		go a.Stop()
 		ok(w)
 	}))
@@ -334,6 +335,33 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 		w.Header().Set("Content-Disposition", `attachment; filename="`+filepath.Base(p)+`"`)
 		http.ServeFile(w, r, p)
 	})
+	mux.HandleFunc("/api/autostart", post(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))
+			return
+		}
+		var b struct{ On bool }
+		decode(r, &b)
+		if err := platform.SetAutostart(b.On, a.AppExe); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		ok(w)
+	}))
+	mux.HandleFunc("/api/quit", post(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))
+			return
+		}
+		ok(w)
+		go func() {
+			a.CancelAutoRestart()
+			a.Stop()
+			a.NetLog.Addf("Crossplay Host đã thoát.")
+			time.Sleep(500 * time.Millisecond)
+			os.Exit(0)
+		}()
+	}))
 	mux.HandleFunc("/api/restart", post(func(w http.ResponseWriter, r *http.Request) { go a.Restart(); ok(w) }))
 	mux.HandleFunc("/api/plugins", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"installed": a.Plugins.List(), "suggested": plugins.Suggested,
