@@ -54,4 +54,5 @@ cd core && CROSSPLAY_DATA=/tmp/cxh CROSSPLAY_NO_WINDOW=1 go run ./cmd/crossplay
 - [x] Bước 1 – kiến trúc (Go + web UI + Floodgate)
 - [x] Bước 2 – bản Windows: LAN, playit, mở port (đã test end-to-end phần server trên Linux; cần test trên Windows thật theo TESTING.md)
 - [x] Bước 3 – hướng dẫn test
-- [ ] Bước 4 – báo cáo khả thi Android, sau đó làm APK (chế độ chạy server hoặc điều khiển từ xa)
+- [x] Bước 4a – báo cáo khả thi Android: [docs/ANDROID-FEASIBILITY.md](docs/ANDROID-FEASIBILITY.md)
+- [ ] Bước 4b – APK v1 (điều khiển từ xa), v2 (host LAN trên điện thoại), v3 (playit trên điện thoại)

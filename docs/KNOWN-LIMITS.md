@@ -27,4 +27,4 @@
 - Cửa sổ giao diện dùng Edge chế độ app. Không có Edge thì mở bằng trình duyệt mặc định.
 
 ## Android
-- Chưa làm (bước 4 – báo cáo khả thi trước).
+- Xem docs/ANDROID-FEASIBILITY.md.
