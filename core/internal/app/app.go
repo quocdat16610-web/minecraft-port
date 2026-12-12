@@ -18,6 +18,7 @@ import (
 	"crossplay/internal/logbuf"
 	"crossplay/internal/netmode"
 	"crossplay/internal/platform"
+	"crossplay/internal/plugins"
 	"crossplay/internal/server"
 	"crossplay/internal/setup"
 )
@@ -71,25 +72,28 @@ type App struct {
 	SrvLog *logbuf.Buffer
 	NetLog *logbuf.Buffer
 
+	Plugins *plugins.Manager
+
 	srv    *server.Server
 	inst   *setup.Installer
 	playit *netmode.Playit
 	direct *netmode.Direct
 	lan    *netmode.LANAnnouncer
 
-	mu        sync.Mutex
-	settings  Settings
-	phase     string // idle | preparing | starting | running | stopping | error
-	detail    string
-	pct       int
-	errMsg    string
-	javaExe   string
-	playitExe string
-	activeVer string
-	activeNet string
-	versions  []setup.VersionInfo
-	versAt    time.Time
-	stopping  bool
+	mu          sync.Mutex
+	settings    Settings
+	phase       string // idle | preparing | starting | running | stopping | error
+	detail      string
+	pct         int
+	errMsg      string
+	javaExe     string
+	playitExe   string
+	activeVer   string
+	activeNet   string
+	versions    []setup.VersionInfo
+	versAt      time.Time
+	stopping    bool
+	needRestart bool // đã đổi plugin khi server đang chạy
 }
 
 func New(base, appExe string, echo func(string)) *App {
@@ -110,6 +114,8 @@ func New(base, appExe string, echo func(string)) *App {
 			a.detail, a.pct = label, pct
 			a.mu.Unlock()
 		}}
+	a.Plugins = &plugins.Manager{Dir: filepath.Join(a.ServerDir, "plugins"), Log: func(f string, v ...any) { a.SrvLog.Addf("[Crossplay] "+f, v...) }}
+	os.MkdirAll(a.Plugins.Dir, 0o755)
 	a.srv = server.New(a.SrvLog)
 	a.srv.Prepare = platform.HideWindow
 	a.srv.OnReady = a.onServerReady
@@ -353,6 +359,7 @@ func (a *App) prepareAndStart(s Settings) {
 		"enable-status":          "true",
 	}
 	a.mu.Lock()
+	a.needRestart = false
 	a.javaExe, a.activeVer = java, info.Version
 	a.phase, a.detail, a.pct = "starting", "Server đang khởi động (lần đầu mất 1–2 phút)…", -1
 	a.mu.Unlock()
@@ -506,4 +513,50 @@ func (a *App) OpenFirewall() error {
 	}
 	a.NetLog.Addf("Đã mở tường lửa Windows: TCP 25565, TCP+UDP 19132, UDP 19133, TCP 25600 + UDP 25601 (điều khiển từ xa).")
 	return nil
+}
+
+// PluginGameVersion: phiên bản server để chọn bản plugin phù hợp.
+func (a *App) PluginGameVersion() string {
+	a.mu.Lock()
+	v, set := a.activeVer, a.settings.Version
+	compat := a.settings.BedrockCompat
+	a.mu.Unlock()
+	if v != "" {
+		return v
+	}
+	if compat == "26.30" {
+		return setup.GeyserLegacyJava
+	}
+	if set != "" {
+		return set
+	}
+	if vs, err := a.Versions(false); err == nil {
+		if r, ok := setup.Recommended(vs); ok {
+			return r.Version
+		}
+	}
+	return ""
+}
+
+// PluginsChanged đánh dấu cần khởi động lại server nếu đang chạy.
+func (a *App) PluginsChanged() {
+	a.mu.Lock()
+	if a.busy() {
+		a.needRestart = true
+	}
+	a.mu.Unlock()
+}
+
+func (a *App) NeedRestart() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.needRestart
+}
+
+// Restart tắt server (lưu world) rồi bật lại.
+func (a *App) Restart() {
+	a.Stop()
+	if err := a.Start(); err != nil {
+		a.fail(err)
+	}
 }

@@ -103,3 +103,21 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 | H8 | Thông báo → "Tắt server" | Log có "Saving chunks", thông báo biến mất |
 | H9 | Mở lại → chạy server lần 2 | Không tải lại Java/Paper, khởi động nhanh hơn |
 | H10 | Nếu H3 lỗi | Chụp tab Log Server (nhất là dòng lỗi đầu tiên khi chạy Java) và gửi lại |
+
+## I. Plugin
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| I1 | Tab 🧩 Plugin → Gợi ý → Cài **CoreProtect** | Báo "Đã cài", hiện trong mục Đã cài |
+| I2 | Khi server đang chạy, cài thêm một plugin | Hiện khung vàng "cần khởi động lại" → bấm ↻ → server khởi động lại, log có `Enabling CoreProtect` |
+| I3 | Cài **WorldGuard** | Tự cài kèm **WorldEdit** |
+| I4 | Người chơi Bedrock gõ lệnh của plugin (vd `/co i`) | Hoạt động như người chơi Java |
+| I5 | Tắt rồi Gỡ một plugin, khởi động lại | Plugin không còn được nạp |
+
+## J. iPhone (Safari)
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| J1 | PC bật Điều khiển từ xa → iPhone quét QR bằng Camera | Safari mở trang nhập PIN |
+| J2 | Nhập PIN → bật/tắt server, xem log, thêm whitelist | Hoạt động như trên PC |
+| J3 | Chia sẻ → Thêm vào MH chính → mở từ biểu tượng | Mở toàn màn hình, có icon Crossplay |
+| J4 | Bấm ➕ Thêm vào Minecraft (nếu iPhone có Minecraft) | Minecraft mở và thêm server (chưa chắc chắn trên iOS) |
+| J5 | iPhone 6 (iOS 12) | Trang hiển thị và bấm được nút (kiểm tra tương thích Safari 12) |

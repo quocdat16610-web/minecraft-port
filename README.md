@@ -59,4 +59,6 @@ cd core && CROSSPLAY_DATA=/tmp/cxh CROSSPLAY_NO_WINDOW=1 go run ./cmd/crossplay
 - [x] Bước 4a – báo cáo khả thi Android: [docs/ANDROID-FEASIBILITY.md](docs/ANDROID-FEASIBILITY.md)
 - [x] Bước 4b – APK v1: điều khiển từ xa ([android/README.md](android/README.md))
 - [x] APK v2: chạy server trên điện thoại (cùng mạng, thử nghiệm) + GitHub Actions build JRE 25 Android và app
+- [x] Cài plugin từ Modrinth ngay trong app (tab 🧩 Plugin)
+- [x] iPhone: điều khiển qua Safari / PWA (tương thích iOS 12)
 - [ ] APK v3: playit trên điện thoại (build playit cho aarch64-linux-android)

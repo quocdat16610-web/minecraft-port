@@ -27,6 +27,17 @@
 - Đóng cửa sổ đen thì Windows chỉ cho khoảng 5 giây để dọn dẹp, có thể không kịp lưu world. Hãy bấm **Tắt server** trước.
 - Cửa sổ giao diện dùng Edge chế độ app. Không có Edge thì mở bằng trình duyệt mặc định.
 
+## Plugin
+- Plugin lấy từ Modrinth (loader Paper/Spigot/Bukkit). App ưu tiên bản ghi rõ hỗ trợ phiên bản server, nếu không có thì lấy bản mới nhất và báo người dùng.
+- Đã thử: EssentialsX 2.22.0 bật được trên Paper 26.3 nhưng báo "unsupported server version". WorldGuard + WorldEdit tự cài đúng phụ thuộc.
+- Plugin có menu dạng rương hoặc giao diện riêng có thể hiển thị khác trên Bedrock. Plugin chat voice (Simple Voice Chat) không dùng được cho Bedrock.
+- Đổi plugin cần khởi động lại server. App có nút ↻ Khởi động lại.
+
+## iPhone / iOS
+- Không có app iOS riêng. Bản build iOS cần máy Mac + tài khoản Apple Developer, và iOS không cho chạy server.
+- Điều khiển server dùng Safari / "Thêm vào MH chính" (PWA). JS giữ ở chuẩn ES2018 để chạy trên Safari iOS 12 (iPhone 6). **Chưa thử trên iPhone thật.**
+- Nút "Thêm vào Minecraft" trên iPhone dùng link `minecraft://?addExternalServer=…`. Chưa kiểm tra Minecraft iOS có xử lý link này giống Android không.
+
 ## Android
 - v1 (điều khiển từ xa) chỉ dùng được trong cùng Wi-Fi, qua HTTP có mã PIN.
 - v2 (server trên điện thoại):

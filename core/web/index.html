@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crossplay Host</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" type="image/png" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Crossplay">
+<meta name="theme-color" content="#121418">
 <style>
 :root{--bg:#121418;--card:#1b1e24;--card2:#14171c;--line:#2b3039;--text:#e9ebef;--mute:#9aa2ae;--green:#43a047;--green2:#2e7d32;--red:#e05252;--amber:#e3a33a;--blue:#4a9eff}
 *{box-sizing:border-box}
@@ -108,6 +116,7 @@ body.android .pc-only{display:none!important}
       <button class="tab on" data-t="srv">📜 Log Server</button>
       <button class="tab" data-t="net">🌐 Log Mạng</button>
       <button class="tab" data-t="players">👥 Người chơi</button>
+      <button class="tab" data-t="plugins">🧩 Plugin</button>
       <button class="tab" data-t="world">🗺 World</button>
       <button class="tab" data-t="settings">⚙ Cài đặt</button>
       <button class="tab" data-t="remote">📱 Điều khiển từ xa</button>
@@ -143,6 +152,19 @@ body.android .pc-only{display:none!important}
       <h2 style="margin-top:14px">Quản trị viên (OP)</h2>
       <div class="row" style="margin-bottom:6px"><input id="opName" placeholder="Tên (Bedrock thì thêm dấu chấm, vd .Gamertag)" style="flex:1"><button onclick="playerAct('op',val('opName'))">Cho làm OP</button></div>
       <table id="ops"></table>
+    </div>
+
+    <div data-p="plugins" class="hidden">
+      <div id="plRestart" class="alert a-warn hidden">Đã thay đổi plugin – cần khởi động lại server để áp dụng. <button class="go" onclick="restartSrv()">↻ Khởi động lại server</button></div>
+      <p class="small mute" style="margin-top:0">Plugin chạy trên server nên <b>cả người chơi TLauncher lẫn điện thoại</b> đều dùng được – không ai phải cài gì thêm.
+        Tải từ <b>Modrinth</b>, tự chọn bản hợp với server <b id="plVer">…</b>. Plugin có giao diện riêng (menu rương) có thể hơi khác trên điện thoại.</p>
+      <h2>Gợi ý</h2>
+      <div id="plSuggest" class="grid"></div>
+      <h2 style="margin-top:14px">Tìm plugin</h2>
+      <div class="row"><input id="plQ" style="flex:1" placeholder="vd: home, tpa, kinh tế, minigame, chống phá…" onkeydown="if(event.key==='Enter')plSearch()"><button onclick="plSearch()">🔍 Tìm</button></div>
+      <table id="plResults" style="margin-top:8px"></table>
+      <h2 style="margin-top:14px">Đã cài</h2>
+      <table id="plInstalled"></table>
     </div>
 
     <div data-p="world" class="hidden">
@@ -203,7 +225,7 @@ body.android .pc-only{display:none!important}
 <script>
 const $=id=>document.getElementById(id), val=id=>$(id).value.trim();
 let S=null, srvSeq=0, netSeq=0, filled=false, versionsLoaded=false;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function api(url,body){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
@@ -233,7 +255,14 @@ async function upload(){
   if(!r.ok){alert(j.error||'Lỗi tải lên');return}
   if(confirm('Đã tải lên. Khôi phục world này ngay? (server phải đang tắt)'))restore(j.name);else poll();
 }
-function copy(t){navigator.clipboard?.writeText(t).then(()=>toast('Đã copy: '+t)).catch(()=>prompt('Copy:',t))}
+function copy(t){
+  // Trang http:// trong LAN không có navigator.clipboard (iPhone, Android) → dùng cách cũ
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast('Đã copy: '+t)).catch(()=>prompt('Copy:',t));return}
+  const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:-100px;opacity:0';document.body.appendChild(ta);
+  ta.select();ta.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}
+  ta.remove();if(ok)toast('Đã copy: '+t);else prompt('Copy:',t);
+}
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
 function openUrl(u){if(S&&S.local)api('/api/open-url',{url:u}).catch(()=>{});else window.open(u,'_blank')}
 async function login(){
   try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:val('pin')})});
@@ -246,6 +275,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
   document.querySelectorAll('[data-p]').forEach(p=>p.classList.toggle('hidden',p.dataset.p!==t.dataset.t));
   if(t.dataset.t==='settings'&&!versionsLoaded)loadVersions();
+  if(t.dataset.t==='plugins')plLoad();
 });
 
 async function loadVersions(force){
@@ -272,6 +302,34 @@ function collect(){
 }
 function saveSettings(){act('/api/settings',collect(),'Đã lưu cài đặt')}
 function saveRemote(){const s=Object.assign({},S.settings,{remoteEnabled:$('rOn').checked,remotePin:val('rPin')});act('/api/settings',s,'Đã lưu')}
+
+// ---------------------------------------------------------------- plugin
+let PL=null;
+async function plLoad(){
+  try{const r=await fetch('/api/plugins');if(r.status===401){showLogin();return}PL=await r.json()}catch(e){return}
+  $('plVer').textContent=PL.gameVersion||'?';
+  $('plRestart').classList.toggle('hidden',!(PL.needRestart&&S&&S.phase==='running'));
+  const have={};PL.installed.forEach(p=>{if(p.slug)have[p.slug]=1});
+  $('plSuggest').innerHTML=PL.suggested.map(s=>`<div class="addr" style="display:block"><b>${esc(s.title)}</b><div class="small mute">${esc(s.desc)}</div>
+    <div style="margin-top:6px">${have[s.slug]?'<span class="pill p-run">Đã cài</span>':`<button class="copy go" onclick="plInstall('${esc(s.slug)}',this)">Cài</button>`}</div></div>`).join('');
+  $('plInstalled').innerHTML=tbl(PL.installed.map(p=>`<tr><td>${p.core?'🔒 ':''}<b>${esc(p.title)}</b> <span class="mute small">${esc(p.version||(p.manual?'(tự chép vào)':''))}</span>${p.disabled?' <span class="pill p-idle">đang tắt</span>':''}</td>
+    <td style="text-align:right">${p.core?'<span class="small mute">lõi Crossplay</span>':`<button class="copy" onclick="plEnable('${esc(p.file)}',${p.disabled})">${p.disabled?'Bật':'Tắt'}</button> <button class="copy" onclick="plRemove('${esc(p.file)}','${esc(p.title)}')">Gỡ</button>`}</td></tr>`),'Chưa có plugin');
+}
+async function plSearch(){
+  $('plResults').innerHTML='<tr><td class="mute">Đang tìm…</td></tr>';
+  try{const r=await fetch('/api/plugins/search?q='+encodeURIComponent(val('plQ')));const j=await r.json();if(!r.ok)throw new Error(j.error);
+    $('plResults').innerHTML=tbl(j.hits.map(h=>`<tr><td><b>${esc(h.title)}</b> <span class="mute small">⬇ ${h.downloads.toLocaleString('vi-VN')}</span><div class="small mute">${esc(h.description)}</div></td>
+      <td style="text-align:right;white-space:nowrap">${h.installed?'<span class="pill p-run">Đã cài</span>':`<button class="copy go" onclick="plInstall('${esc(h.slug)}',this)">Cài</button>`}</td></tr>`),'Không tìm thấy plugin nào cho bản server này');
+  }catch(e){$('plResults').innerHTML='<tr><td class="mute">'+esc(e.message)+'</td></tr>'}
+}
+async function plInstall(slug,btn){
+  if(btn){btn.disabled=true;btn.textContent='Đang cài…'}
+  try{const j=await api('/api/plugins/install',{id:slug});toast('Đã cài: '+j.installed.join(', '))}catch(e){alert(e.message)}
+  plLoad();
+}
+async function plRemove(file,title){if(!confirm('Gỡ plugin '+title+'?'))return;try{await api('/api/plugins/remove',{file});toast('Đã gỡ '+title)}catch(e){alert(e.message)}plLoad()}
+async function plEnable(file,on){try{await api('/api/plugins/enable',{file,on})}catch(e){alert(e.message)}plLoad()}
+function restartSrv(){if(confirm('Khởi động lại server? Người chơi sẽ bị văng ra khoảng 1 phút.')){act('/api/restart');setTimeout(plLoad,3000)}}
 
 function lineClass(t){if(t.startsWith('[Crossplay]')||t.startsWith('> '))return'l-me';if(/ERROR|SEVERE|Exception|LỖI|CẢNH BÁO/.test(t))return'l-err';if(/WARN/.test(t))return'l-warn';return''}
 function appendLog(box,lines,reset){
@@ -326,6 +384,7 @@ function share(){
     return `<div class="addr"><div style="flex:1;min-width:240px"><div class="mute small"><b>${esc(a.label)}</b></div>
       <div>☕ Java: <span class="big">${esc(java)}</span> ${a.java?`<button class="copy" onclick="copy('${esc(a.java)}')">Copy</button>`:''}</div>
       <div>📱 Bedrock: <span class="big">${esc(bed)}</span> ${a.bedrock?`<button class="copy" onclick="copy('${esc(a.bedrock)}')">Copy địa chỉ</button>`:''}
+        ${a.bedrock&&!window.CrossplayApp&&isIOS?`<a class="copy go" style="text-decoration:none;display:inline-block" href="minecraft://?addExternalServer=${encodeURIComponent(S.settings.motd.replace(/[|:]/g,' '))}|${esc(a.bedrock)}:${esc(String(a.bedrockPort))}">➕ Thêm vào Minecraft</a>`:''}
         ${a.bedrock&&window.CrossplayApp?`<button class="copy go" onclick='CrossplayApp.addServer(${JSON.stringify(S.settings.motd)},${JSON.stringify(a.bedrock)},${JSON.stringify(String(a.bedrockPort))})'>➕ Thêm vào Minecraft</button>`:''}</div>
       ${a.note?`<div class="mute small">${esc(a.note)}</div>`:''}
       <button class="copy" style="margin-top:6px" onclick='copy(${JSON.stringify(text)})'>📋 Copy tin nhắn gửi bạn</button></div>${qr}</div>`;
@@ -374,7 +433,7 @@ async function poll(){
   // điều khiển từ xa
   const ri=$('rInfo');
   if(j.settings.remoteEnabled&&j.local){ri.classList.remove('hidden');const u='http://'+j.lanIP+':25600';
-    ri.innerHTML=`<div style="flex:1"><div>Địa chỉ: <span class="big">${esc(u)}</span></div><div>Mã PIN: <span class="big">${esc(j.settings.remotePin)}</span></div><div class="mute small">Mở app Crossplay Host trên điện thoại → nhập địa chỉ + PIN (hoặc quét QR). Nhớ bấm 🛡 Mở tường lửa Windows.</div></div><img alt="QR" src="/api/qr?text=${encodeURIComponent(u)}">`}
+    ri.innerHTML=`<div style="flex:1"><div>Địa chỉ: <span class="big">${esc(u)}</span></div><div>Mã PIN: <span class="big">${esc(j.settings.remotePin)}</span></div><div class="mute small">Android: mở app Crossplay Host → Tìm máy tính → nhập PIN.<br>iPhone: quét QR bằng Camera (hoặc mở Safari, gõ địa chỉ) → nhập PIN → bấm nút Chia sẻ → <b>Thêm vào MH chính</b> để có biểu tượng như app.<br>Nhớ bấm 🛡 Mở tường lửa Windows.</div></div><img alt="QR" src="/api/qr?text=${encodeURIComponent(u)}">`}
   else ri.classList.add('hidden');
 }
 poll();setInterval(poll,1000);

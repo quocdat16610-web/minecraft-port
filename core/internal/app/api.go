@@ -19,6 +19,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 
 	"crossplay/internal/platform"
+	"crossplay/internal/plugins"
 )
 
 // ------------------------------------------------------------- xác thực
@@ -333,6 +334,55 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 		w.Header().Set("Content-Disposition", `attachment; filename="`+filepath.Base(p)+`"`)
 		http.ServeFile(w, r, p)
 	})
+	mux.HandleFunc("/api/restart", post(func(w http.ResponseWriter, r *http.Request) { go a.Restart(); ok(w) }))
+	mux.HandleFunc("/api/plugins", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{"installed": a.Plugins.List(), "suggested": plugins.Suggested,
+			"gameVersion": a.PluginGameVersion(), "needRestart": a.NeedRestart()})
+	})
+	mux.HandleFunc("/api/plugins/search", func(w http.ResponseWriter, r *http.Request) {
+		hits, err := a.Plugins.Search(r.URL.Query().Get("q"), a.PluginGameVersion())
+		if err != nil {
+			writeErr(w, 502, err)
+			return
+		}
+		writeJSON(w, map[string]any{"hits": hits})
+	})
+	mux.HandleFunc("/api/plugins/install", post(func(w http.ResponseWriter, r *http.Request) {
+		var b struct{ ID string }
+		decode(r, &b)
+		done, err := a.Plugins.Install(strings.TrimSpace(b.ID), a.PluginGameVersion())
+		if len(done) > 0 {
+			a.PluginsChanged()
+		}
+		if err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		writeJSON(w, map[string]any{"installed": done})
+	}))
+	mux.HandleFunc("/api/plugins/remove", post(func(w http.ResponseWriter, r *http.Request) {
+		var b struct{ File string }
+		decode(r, &b)
+		if err := a.Plugins.Remove(b.File); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		a.PluginsChanged()
+		ok(w)
+	}))
+	mux.HandleFunc("/api/plugins/enable", post(func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			File string
+			On   bool
+		}
+		decode(r, &b)
+		if err := a.Plugins.SetEnabled(b.File, b.On); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		a.PluginsChanged()
+		ok(w)
+	}))
 	mux.HandleFunc("/api/qr", func(w http.ResponseWriter, r *http.Request) {
 		t := r.URL.Query().Get("text")
 		if t == "" || len(t) > 300 {

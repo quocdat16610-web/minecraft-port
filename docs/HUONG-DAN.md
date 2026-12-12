@@ -38,6 +38,23 @@ Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Mine
 - **Bedrock:** chọn "Bedrock", nhập gamertag Xbox, không cần dấu chấm. Trong game, tên họ có dấu chấm ở đầu, ví dụ `.TenXbox`.
 - **OP / Kick:** dùng ngay trong danh sách người online.
 
+## Plugin (thêm tính năng cho cả nhóm)
+Tab **🧩 Plugin**: chọn plugin gợi ý hoặc tìm theo từ khoá → **Cài** → bấm **↻ Khởi động lại server**.
+- Plugin chạy trên server nên **cả TLauncher lẫn điện thoại** đều dùng được, không ai phải cài thêm gì.
+- App tự chọn bản plugin hợp với phiên bản server. Nếu plugin chưa ghi rõ hỗ trợ phiên bản đó, app sẽ báo "có thể vẫn chạy".
+- Plugin cần plugin khác đi kèm (vd. WorldGuard cần WorldEdit) sẽ được cài tự động.
+- **Mod Java (Forge/Fabric) không chơi chung được với điện thoại.** Hãy tìm plugin có chức năng tương tự.
+
+## iPhone / iPad
+- **Chơi:** Minecraft (Bedrock) trên iPhone vào server giống Android: tab Servers → Add Server → địa chỉ + cổng. Phiên bản Minecraft phải nằm trong dải app hiển thị.
+- **Điều khiển server trên máy tính:**
+  1. Bật Điều khiển từ xa trên PC.
+  2. Trên iPhone: quét mã QR bằng Camera, hoặc mở Safari và gõ `http://IP-máy:25600`.
+  3. Nhập mã PIN.
+  4. Bấm nút Chia sẻ → **Thêm vào MH chính** để có biểu tượng như app.
+- iPhone **không chạy được server** (iOS không cho chạy Java/chạy nền). Hãy dùng máy tính hoặc điện thoại Android làm server.
+- **iPhone 6/6 Plus** chỉ lên được iOS 12. Giao diện điều khiển đã được viết để chạy trên Safari iOS 12. Nhưng Minecraft bản mới có thể không còn cài được trên iOS 12 (xem yêu cầu trên App Store). Khi đó iPhone 6 chỉ dùng để điều khiển server, không vào chơi được.
+
 ## World
 - **💾 Sao lưu ngay** làm được cả khi server đang chạy. File backup nằm trong `CrossplayHost-data\backups`.
 - **Khôi phục:** tắt server, rồi bấm **Khôi phục** ở bản sao lưu cần dùng, hoặc chọn một file `.zip` world của bạn.
