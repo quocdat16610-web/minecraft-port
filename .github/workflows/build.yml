@@ -1,13 +1,15 @@
 # Build CrossplayHost.exe (Windows) + CrossplayHost.apk (Android) mỗi lần push.
-# Gắn tag v* (vd v2.0.0) để tạo Release có sẵn file tải về.
+# Phát hành: trên GitHub vào Releases → Draft a new release → tạo tag v* (vd v2.0.0) → Publish.
+# Workflow sẽ tự build và đính kèm CrossplayHost-Windows.zip + CrossplayHost.apk vào Release đó.
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -70,11 +72,17 @@ jobs:
             dist/CrossplayHost-Windows.zip
             dist/CrossplayHost.apk
 
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Attach files to release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
         run: |
-          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Crossplay Host $GITHUB_REF_NAME" \
-            --notes "Windows: giải nén CrossplayHost-Windows.zip rồi chạy CrossplayHost.exe. Android: cài CrossplayHost.apk." \
-            dist/CrossplayHost-Windows.zip dist/CrossplayHost.apk
+          TAG="${{ github.event.release.tag_name }}"
+          [ -n "$TAG" ] || TAG="$GITHUB_REF_NAME"
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error::Chưa có khoá ký – không đính kèm APK (sẽ không cài đè được)."; exit 1
+          fi
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Crossplay Host $TAG" --notes-file docs/RELEASE-NOTES.md
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber dist/CrossplayHost-Windows.zip dist/CrossplayHost.apk
