@@ -15,6 +15,7 @@ permissions:
 env:
   FCL_REPO: FCL-Team/Android-OpenJDK-Build
   FCL_REF: e1f447b392150d1e2adeefb86e642c677246cbec # Build_JRE_25, 04/12/2026
+  # Đổi số này để build lại: 2
   RELEASE_TAG: jre25-android
 
 jobs:
@@ -36,11 +37,26 @@ jobs:
         run: |
           f=$(ls fcl/jre25-*.tar.xz | head -1)
           echo "Built: $f"
-          cp "$f" jre25-android-arm64.tar.xz
+          mkdir jre && tar xJf "$f" -C jre
+          # bin/java và libjvm.so cần libc++_shared.so – Android không cung cấp cho app,
+          # launcher phải tự mang theo. Lấy đúng bản từ NDK đã dùng để build (set_devkit_path.sh).
+          NDKDIR="${ANDROID_NDK_ROOT:-}"
+          [ -n "$NDKDIR" ] && [ -d "$NDKDIR" ] || NDKDIR=$(ls -d fcl/android-ndk-* | head -1)
+          echo "NDK: $NDKDIR"
+          CXX=$(find "$NDKDIR" -path '*aarch64-linux-android/libc++_shared.so' | head -1)
+          test -n "$CXX" && cp -v "$CXX" jre/lib/libc++_shared.so
+          # Mọi thư viện cần thiết phải có trong JRE hoặc là thư viện hệ thống của Android
+          missing=0
+          for so in jre/bin/java jre/lib/*.so jre/lib/server/*.so; do
+            for n in $(readelf -d "$so" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'); do
+              case "$n" in libc.so|libm.so|libdl.so|liblog.so|libz.so|libandroid.so|libEGL.so|libGLESv2.so|libOpenSLES.so) continue;; esac
+              [ -e "jre/lib/$n" ] || [ -e "jre/lib/server/$n" ] || { echo "THIẾU $n (cần bởi $so)"; missing=1; }
+            done
+          done
+          [ "$missing" = 0 ]
+          test -x jre/bin/java && test -f jre/lib/server/libjvm.so
+          XZ_OPT="-6 --threads=0" tar cJf jre25-android-arm64.tar.xz -C jre .
           sha256sum jre25-android-arm64.tar.xz | tee jre25-android-arm64.tar.xz.sha256
-          # Kiểm tra nhanh: phải có bin/java và lib/server/libjvm.so
-          tar tJf jre25-android-arm64.tar.xz | grep -E '(^|/)bin/java$'
-          tar tJf jre25-android-arm64.tar.xz | grep -E 'lib/server/libjvm\.so$'
 
       - name: Publish release
         env:
