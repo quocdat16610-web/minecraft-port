@@ -36,6 +36,11 @@
 - **TLauncher:** nút "Cài Fabric cho TLauncher" ghi profile `fabric-loader-…` vào `%APPDATA%\.minecraft\versions` (giống trình cài Fabric chính thức) và "Chép mod" ghi vào `%APPDATA%\.minecraft\mods`. **Chưa thử với TLauncher thật.** Nếu TLauncher của bạn dùng thư mục game khác, hãy chép tay từ file zip. Thêm nữa, TLauncher có thể không hiện phiên bản tự thêm; khi đó cài Fabric bằng trình cài chính thức tại fabricmc.net.
 - Mod chỉ cài ở máy chơi mà server không có (vd. Sodium) vào được server Fabric lẫn Paper. Mod bắt buộc có ở cả hai phía thì người chơi PC thiếu mod sẽ bị từ chối khi vào.
 
+## Thư mục dữ liệu
+- Tìm dữ liệu cũ bằng cách quét tối đa 3 cấp thư mục (giới hạn 4 giây) trong: cạnh thư mục exe, Downloads/Desktop/Documents và gốc ổ C–G. Để ở nơi khác thì chép tay thư mục `CrossplayHost-data` hoặc tạo file `datadir.txt` cạnh exe chứa đường dẫn đầy đủ.
+- Chọn dữ liệu cũ sẽ **tự khởi động lại app** (server đang chạy được lưu và tắt trước). Đã thử bằng giả lập trên Linux (bản mới ở thư mục khác → tìm thấy → khởi động lại → dùng đúng cài đặt cũ, một tiến trình). Chưa thử trên Windows thật.
+- Thư mục dữ liệu mới (trống) vẫn còn trên đĩa sau khi chuyển; có thể xoá tay.
+
 ## playit: dùng lại khoá cũ
 - Tìm khoá ở các đường dẫn mặc định (theo mã nguồn playit-agent 2.1.0): `%PROGRAMDATA%\playit_gg`, `%LOCALAPPDATA%\playit_gg`, `%APPDATA%\playit_gg`, và `playit.toml` trong Downloads/Desktop/Documents; Linux/macOS tương tự. Chưa thử trên Windows có playit thật.
 - Chỉ nhận khoá khi playit.gg xác nhận được (cần Internet). Hai chương trình dùng chung một khoá sẽ tranh nhau kết nối; phải tắt cái còn lại.

@@ -25,7 +25,7 @@ func WorldDirs(dir, level string) []string {
 // ListWorlds: các thư mục có level.dat (bỏ qua nether/end cũ).
 func ListWorlds(dir string) []string {
 	ents, _ := os.ReadDir(dir)
-	var out []string
+	out := []string{}
 	for _, e := range ents {
 		n := e.Name()
 		if !e.IsDir() || strings.HasSuffix(n, "_nether") || strings.HasSuffix(n, "_the_end") || strings.HasPrefix(n, "backup-") {

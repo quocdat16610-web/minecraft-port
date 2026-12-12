@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"crossplay/internal/app"
+	"crossplay/internal/datadir"
 	"crossplay/internal/platform"
 	"crossplay/web"
 )
@@ -23,10 +24,7 @@ const discoverAddr = "0.0.0.0:25601"
 
 func main() {
 	exe, _ := os.Executable()
-	base := filepath.Join(filepath.Dir(exe), "CrossplayHost-data")
-	if d := os.Getenv("CROSSPLAY_DATA"); d != "" {
-		base = d
-	}
+	base := datadir.Resolve(exe)
 	if err := os.MkdirAll(base, 0o755); err != nil {
 		fatal("Không tạo được thư mục dữ liệu: " + err.Error())
 	}
@@ -38,6 +36,13 @@ func main() {
 	}
 	url := "http://" + uiAddr
 	ln, err := net.Listen("tcp", uiAddr)
+	if err != nil && os.Getenv("CROSSPLAY_RESTART_WAIT") != "" {
+		// vừa tự khởi động lại: đợi bản cũ nhả cổng
+		for i := 0; i < 40 && err != nil; i++ {
+			time.Sleep(500 * time.Millisecond)
+			ln, err = net.Listen("tcp", uiAddr)
+		}
+	}
 	if err != nil {
 		if alreadyRunning() {
 			fmt.Println("Crossplay Host đang chạy rồi – mở lại cửa sổ.")

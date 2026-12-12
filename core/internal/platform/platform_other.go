@@ -19,3 +19,10 @@ func SetAutostart(on bool, exe string) error { return errors.New("chỉ hỗ tr�
 func AutostartEnabled() bool                 { return false }
 func HideConsole()                           {}
 func AutostartSupported() bool               { return false }
+
+// RestartSelf chạy lại chương trình (tiến trình mới thoát khỏi nhóm tiến trình của bản đang chạy).
+func RestartSelf(exe string, args, env []string) error {
+	cmd := exec.Command(exe, args...)
+	cmd.Env = env
+	return cmd.Start()
+}

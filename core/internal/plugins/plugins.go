@@ -103,7 +103,7 @@ func (m *Manager) List() []Installed {
 		byFile[r.File] = r
 	}
 	ents, _ := os.ReadDir(m.Dir)
-	var out []Installed
+	out := []Installed{}
 	for _, e := range ents {
 		n := e.Name()
 		if e.IsDir() || !(strings.HasSuffix(n, ".jar") || strings.HasSuffix(n, ".jar.disabled")) {

@@ -109,11 +109,15 @@ type App struct {
 	versAt      time.Time
 	stopping    bool
 	needRestart bool // đã đổi plugin khi server đang chạy
+	fresh       bool // thư mục dữ liệu vừa được tạo mới (chưa có settings.json)
 }
 
 func New(base, appExe string, echo func(string)) *App {
+	_, serr := os.Stat(filepath.Join(base, "settings.json"))
+	fresh := serr != nil
 	a := &App{Base: base, ServerDir: filepath.Join(base, "server"), BackupDir: filepath.Join(base, "backups"), AppExe: appExe,
 		SrvLog: logbuf.New(2000, nil), NetLog: logbuf.New(800, echo), phase: "idle", pct: -1}
+	a.fresh = fresh
 	a.settings = defaults()
 	a.settings.AutoRestart, a.settings.KeepAwake, a.settings.BackupKeep = true, true, 7
 	a.settings.ServerType = "paper"
@@ -699,4 +703,19 @@ func (a *App) PlayitUseSecret(path, secret string) error {
 		a.playit.Start()
 	}
 	return err
+}
+
+// RestartApp lưu world, tắt server rồi chạy lại Crossplay Host (dùng sau khi đổi thư mục dữ liệu).
+func (a *App) RestartApp() {
+	a.CancelAutoRestart()
+	a.Stop()
+	a.stopNet()
+	env := append(os.Environ(), "CROSSPLAY_RESTART_WAIT=1", "CROSSPLAY_NO_WINDOW=1")
+	// biến CROSSPLAY_DATA do người dùng đặt sẽ ghi đè datadir.txt – bỏ qua khi tự khởi động lại thì không đúng ý họ, nên giữ nguyên
+	if err := platform.RestartSelf(a.AppExe, os.Args[1:], env); err != nil {
+		a.NetLog.Addf("Không tự khởi động lại được: %v – hãy đóng và mở lại CrossplayHost.exe.", err)
+		return
+	}
+	time.Sleep(300 * time.Millisecond)
+	os.Exit(0)
 }

@@ -89,14 +89,14 @@ func isHex(s string) bool {
 // FindExisting liệt kê khoá playit có sẵn trên máy và kiểm tra từng khoá còn dùng được không.
 func (p *Playit) FindExisting() []ExistingSecret {
 	cur := p.secret()
-	var res []ExistingSecret
+	res := []ExistingSecret{}
 	seen := map[string]bool{}
 	for _, path := range candidatePaths() {
 		b, err := os.ReadFile(path)
 		if err != nil {
 			continue
 		}
-		es := ExistingSecret{Path: path}
+		es := ExistingSecret{Path: path, Tunnels: []string{}}
 		sec, err := ParseSecret(string(b))
 		if err != nil {
 			es.Error = err.Error()

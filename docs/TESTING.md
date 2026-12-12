@@ -149,3 +149,12 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 | L9 | Bật **Hydraulic** → khởi động lại server | Log có "Hydraulic … Converting pack". Điện thoại vào được (ghi lại mod nào hiện được/không) |
 | L10 | ⬇ Tải gói mod (.zip) → giải nén trên máy bạn → làm theo `HUONG-DAN.txt` | Máy đó có mod và vào được server |
 | L11 | Chuyển lại Paper | Mở server Paper bình thường, world còn nguyên |
+
+## M. Nâng cấp / dữ liệu cũ
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| M1 | Dùng bản cũ: tạo world, liên kết playit. Giải nén bản mới sang thư mục khác, chạy | Hiện khung vàng "Đây là thư mục dữ liệu mới" kèm đường dẫn dữ liệu cũ (có world, có khoá playit) |
+| M2 | Bấm **Dùng dữ liệu này** | App tự khởi động lại (cửa sổ giao diện tải lại sau vài giây). Cài đặt, world, playit y như bản cũ; file `datadir.txt` xuất hiện cạnh exe mới |
+| M3 | Bật chế độ playit và mở server | Dùng đúng tunnel cũ (cùng địa chỉ), không đòi liên kết lại |
+| M4 | Đóng app, mở lại | Không còn khung vàng, vẫn dùng dữ liệu cũ |
+| M5 | Xoá `datadir.txt`, mở lại | Quay về thư mục dữ liệu cạnh exe (trống) và khung vàng lại hiện |

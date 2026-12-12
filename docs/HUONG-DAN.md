@@ -38,11 +38,17 @@ Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Mine
 - **Bedrock:** chọn "Bedrock", nhập gamertag Xbox, không cần dấu chấm. Trong game, tên họ có dấu chấm ở đầu, ví dụ `.TenXbox`.
 - **OP / Kick:** dùng ngay trong danh sách người online.
 
-## Dùng lại tunnel playit cũ
-Tunnel của playit gắn với một **agent** (khoá bí mật), không gắn với máy hay file exe. Crossplay Host lưu khoá đó trong `CrossplayHost-data\playit\secret.txt`. Bạn thấy "playit đòi liên kết lại" hoặc không thấy tunnel cũ khi:
-- **Giải nén bản mới sang thư mục khác**: thư mục `CrossplayHost-data` ở chỗ cũ không đi theo. **Chép nguyên thư mục `CrossplayHost-data` cũ sang cạnh `CrossplayHost.exe` mới** (nó chứa cả world, cài đặt và khoá playit). Khi nâng cấp, chỉ cần thay file `CrossplayHost.exe`, đừng xoá thư mục data.
-- **Từng dùng app playit riêng** (hoặc playit cài sẵn trên máy): tunnel đó thuộc agent của app đó. Vào tab Mạng → chế độ playit.gg → mở mục **"Đã có tunnel playit cũ?"** → **🔍 Tìm playit cũ trên máy này** → chọn khoá có tunnel bạn cần → **Dùng khoá này**. Cũng có thể dán khoá (secret key) của agent cũ vào ô bên dưới. Nhớ **tắt app playit cũ** trước, vì mỗi khoá chỉ chạy được ở một nơi.
-- **Tunnel cũ trỏ sai cổng**: app sẽ cảnh báo. Trên playit.gg sửa "Local Port" thành 25565 (Java) và 19132 (Bedrock).
+## Nâng cấp lên bản mới mà không mất world và tunnel playit
+Mọi dữ liệu (world, cài đặt, khoá playit, mod…) nằm trong thư mục `CrossplayHost-data` **cạnh `CrossplayHost.exe`**. Giải nén bản mới sang thư mục khác thì thư mục này không đi theo, nên server trông như "mới tinh" và playit đòi liên kết lại (tunnel cũ gắn với khoá cũ).
+
+**Cách 1 – tự động (khuyên dùng):** mở `CrossplayHost.exe` bản mới. Nếu app thấy dữ liệu của bản cũ (trong Downloads, Desktop, Documents, cạnh thư mục hiện tại, hoặc ổ C–G) sẽ hiện khung vàng **"Đây là thư mục dữ liệu mới"**. Bấm **Dùng dữ liệu này**: app tự khởi động lại và dùng tiếp dữ liệu cũ ngay tại chỗ (không chép, không xoá). Thông tin này lưu trong file `datadir.txt` cạnh exe; xoá file đó là quay về thư mục dữ liệu mặc định.
+
+**Cách 2 – thủ công:** chép nguyên thư mục `CrossplayHost-data` cũ sang cạnh `CrossplayHost.exe` mới.
+
+**Lần sau:** nâng cấp bằng cách chép đè `CrossplayHost.exe` mới vào đúng thư mục cũ.
+
+### Dùng lại tunnel của một app playit khác
+Nếu tunnel được tạo bằng app playit riêng (không phải Crossplay Host) thì nó thuộc agent khác. Vào tab Mạng → **Khác mạng – playit.gg** → mục **"Đã có tunnel playit cũ?"** → **🔍 Tìm playit cũ trên máy này** → **Dùng khoá này** (hoặc dán khoá vào ô bên dưới). Tắt app playit cũ trước vì mỗi khoá chỉ chạy được ở một nơi. Nếu tunnel trỏ sai cổng, app sẽ cảnh báo: sửa "Local Port" trên playit.gg thành 25565 (Java) và 19132 (Bedrock).
 
 ## Chạy 24/7 (tab 🕒 24/7)
 - **Tự khởi động lại** khi server sập hoặc treo (Crossplay kiểm tra server mỗi 30 giây; không phản hồi ~3 phút thì buộc dừng và mở lại). Nếu sập hơn 5 lần trong 15 phút, app dừng thử lại và báo lỗi để không lặp vô hạn. Bấm ▶ Mở server để thử lại.

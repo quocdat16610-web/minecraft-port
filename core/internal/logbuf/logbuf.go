@@ -49,7 +49,7 @@ func (b *Buffer) Since(since int) []Line {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if len(b.lines) == 0 {
-		return nil
+		return []Line{}
 	}
 	if since < b.lines[0].Seq-1 {
 		since = 0

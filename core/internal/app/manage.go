@@ -132,7 +132,7 @@ type Backup struct {
 
 func (a *App) Backups() []Backup {
 	ents, _ := os.ReadDir(a.BackupDir)
-	var out []Backup
+	out := []Backup{}
 	for _, e := range ents {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".zip") {
 			continue
@@ -282,6 +282,7 @@ func (a *App) Status(srvSince, netSince int) map[string]any {
 		"dataDir":     a.Base,
 		"systemRAM":   ram,
 		"platform":    runtime.GOOS,
+		"fresh":       a.fresh,
 		"always":      a.alwaysStats(),
 	}
 }

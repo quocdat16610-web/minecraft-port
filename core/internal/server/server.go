@@ -504,7 +504,7 @@ type NamedEntry struct {
 }
 
 func ReadNameList(dir, file string) []NamedEntry {
-	var out []NamedEntry
+	out := []NamedEntry{}
 	b, err := os.ReadFile(filepath.Join(dir, file))
 	if err == nil {
 		json.Unmarshal(b, &out)

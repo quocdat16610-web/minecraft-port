@@ -77,7 +77,7 @@ func (p *Playit) Status() PlayitStatus {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	st := p.st
-	st.Tunnels = append([]Tunnel(nil), p.st.Tunnels...)
+	st.Tunnels = append([]Tunnel{}, p.st.Tunnels...)
 	if st.State == "" {
 		st.State = "off"
 	}

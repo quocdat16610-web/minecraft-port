@@ -86,6 +86,7 @@ body.android .pc-only{display:none!important}
       </div>
     </div>
     <div id="bar" class="bar hidden"><div></div></div>
+    <div id="oldData" class="alert a-warn hidden pc-only"></div>
     <div id="errBox" class="alert a-err hidden"></div>
     <div id="geyBox" class="alert a-warn hidden"></div>
     <div id="verBox" class="alert a-info hidden"></div>
@@ -99,6 +100,7 @@ body.android .pc-only{display:none!important}
       <button class="mode" data-m="direct" onclick="setMode('direct')"><b>🔧 Khác mạng – mở port</b><small>Dùng IP công cộng. Cần router cho mở port, không dùng được khi bị CGNAT.</small></button>
     </div>
     <div id="netPanel" style="margin-top:12px"></div>
+    <div id="netReuse" class="pc-only"></div>
   </div>
 
   <div class="card">
@@ -328,6 +330,30 @@ async function plFindOld(){
 }
 async function plUsePath(path){if(!confirm('Dùng khoá playit này? Tunnel của nó sẽ thay cho liên kết hiện tại.'))return;try{await api('/api/playit/use',{path});toast('Đã dùng lại khoá playit');poll()}catch(e){alert(e.message)}}
 async function plUseSecret(){const secret=val('plSecret');if(!secret)return;try{await api('/api/playit/use',{secret});$('plSecret').value='';toast('Đã dùng lại khoá playit');poll()}catch(e){alert(e.message)}}
+const PL_REUSE=`<details class="pc-only" style="margin-top:8px"><summary class="small"><b>Đã có tunnel playit cũ? Dùng lại thay vì tạo mới</b></summary>
+      <div class="small mute" style="margin:6px 0">Tunnel gắn với một <b>agent</b> (khoá bí mật). Nếu bạn mở Crossplay Host ở thư mục mới (chưa chép <code>CrossplayHost-data</code> sang) hoặc từng dùng app playit riêng thì sẽ có agent mới và không thấy tunnel cũ. Cách dùng lại:</div>
+      <button onclick="plFindOld()">🔍 Tìm playit cũ trên máy này</button>
+      <div id="plOld" class="small" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:8px"><input id="plSecret" style="flex:1" placeholder="Hoặc dán khoá (secret key) của agent cũ" autocomplete="off"><button onclick="plUseSecret()">Dùng khoá này</button></div>
+      <div class="small mute" style="margin-top:4px">Nếu máy đang chạy app playit riêng bằng cùng khoá, hãy <b>tắt nó</b> trước (mỗi khoá chỉ chạy được ở một nơi).</div>
+    </details>`;
+// ---------------------------------------------------------------- dữ liệu của bản cũ
+async function checkOldData(){
+  if(localStorage.getItem('cxh.noOld')==='1')return;
+  try{const r=await fetch('/api/data/old');if(!r.ok)return;const j=await r.json();if(!j.found||!j.found.length)return;
+    const box=$('oldData');box.classList.remove('hidden');
+    box.innerHTML=`<b>📂 Đây là thư mục dữ liệu mới (trống).</b> Mình tìm thấy dữ liệu của bản Crossplay Host cũ – gồm world, cài đặt${j.found.some(f=>f.hasPlayit)?', <b>tunnel playit</b>':''}. Dùng lại để không mất world và tunnel:
+      ${j.found.map(f=>`<div class="addr" style="display:block;margin-top:6px"><code>${esc(f.path)}</code>
+        <div class="small mute">Lần dùng gần nhất: ${esc(f.modified)} · ${f.hasWorld?'có world':'chưa có world'} · ${f.hasPlayit?'có khoá playit':'không có khoá playit'}</div>
+        <button class="copy go" onclick="useOldData('${esc(f.path).replace(/\\/g,'\\\\')}')">Dùng dữ liệu này</button></div>`).join('')}
+      <div style="margin-top:8px"><button class="copy" onclick="localStorage.setItem('cxh.noOld','1');$('oldData').classList.add('hidden')">Không, bắt đầu mới</button>
+      <span class="small mute">App sẽ tự khởi động lại. Dữ liệu cũ được dùng tại chỗ, không bị xoá hay di chuyển.</span></div>`;
+  }catch(e){}
+}
+async function useOldData(path){
+  if(!confirm('Dùng dữ liệu ở:\n'+path+'\n\nApp sẽ tự khởi động lại (mất vài giây).'))return;
+  try{await api('/api/data/use',{path});$('oldData').innerHTML='⏳ Đang khởi động lại với dữ liệu cũ…';setTimeout(()=>location.reload(),6000)}catch(e){alert(e.message)}
+}
 function copy(t){
   // Trang http:// trong LAN không có navigator.clipboard (iPhone, Android) → dùng cách cũ
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast('Đã copy: '+t)).catch(()=>prompt('Copy:',t));return}
@@ -515,7 +541,7 @@ function appendLog(box,lines,reset){
 function netPanel(){
   const m=S.settings.netMode, p=S.playit, d=S.direct;
   if(m==='lan'){
-    const others=S.ips.filter(i=>i.ip!==S.lanIP);
+    const others=(S.ips||[]).filter(i=>i.ip!==S.lanIP);
     return `<div class="small">Máy này: <b>${esc(S.lanIP)}</b>. Server tự quảng bá trong mục LAN của Minecraft Java.
       ${others.length?'<br><span class="mute">IP khác: '+others.map(i=>esc(i.ip)+' ('+esc(i.iface)+(i.virtual?', ảo':'')+')').join(', ')+'</span>':''}</div>`;
   }
@@ -531,13 +557,7 @@ function netPanel(){
       <li>Tunnel 2: loại <b>Minecraft Bedrock (game)</b>, Local Address <code>127.0.0.1</code>, Local Port <code>19132</code>.</li>
       <li>Chọn agent “crossplay-host”, bấm Add. Địa chỉ sẽ tự hiện ở đây sau khoảng 1 phút.</li></ol></div>`;
     if(p.warnings&&p.warnings.length) h+=p.warnings.map(w=>`<div class="alert a-warn small">⚠ ${esc(w)}</div>`).join('');
-    h+=`<details class="pc-only" style="margin-top:8px"><summary class="small"><b>Đã có tunnel playit cũ? Dùng lại thay vì tạo mới</b></summary>
-      <div class="small mute" style="margin:6px 0">Tunnel gắn với một <b>agent</b> (khoá bí mật). Nếu bạn mở Crossplay Host ở thư mục mới (chưa chép <code>CrossplayHost-data</code> sang) hoặc từng dùng app playit riêng thì sẽ có agent mới và không thấy tunnel cũ. Cách dùng lại:</div>
-      <button onclick="plFindOld()">🔍 Tìm playit cũ trên máy này</button>
-      <div id="plOld" class="small" style="margin-top:6px"></div>
-      <div class="row" style="margin-top:8px"><input id="plSecret" style="flex:1" placeholder="Hoặc dán khoá (secret key) của agent cũ" autocomplete="off"><button onclick="plUseSecret()">Dùng khoá này</button></div>
-      <div class="small mute" style="margin-top:4px">Nếu máy đang chạy app playit riêng bằng cùng khoá, hãy <b>tắt nó</b> trước (mỗi khoá chỉ chạy được ở một nơi).</div>
-    </details>`;
+
     h+=`<div class="small mute" style="margin-top:6px">Muốn dùng tài khoản playit khác? <a href="#" style="color:var(--blue)" onclick="if(confirm('Bỏ liên kết playit hiện tại?'))act('/api/playit/reset');return false">Liên kết lại</a></div>`;
     return h;
   }
@@ -555,7 +575,7 @@ function netPanel(){
 function chk(v){return {open:'✅ vào được',closed:'❌ chưa vào được',error:'⚠ lỗi kiểm tra',checking:'đang kiểm tra…'}[v]||'chưa kiểm tra'}
 
 function share(){
-  return S.addresses.map(a=>{
+  return (S.addresses||[]).map(a=>{
     const java=a.java||'(chưa có)', bed=a.bedrock?(a.bedrock+'  cổng '+a.bedrockPort):'(chưa có)';
     const text=`Server Minecraft "${S.settings.motd}"\nJava (TLauncher): ${a.java||'-'}\nBedrock (điện thoại): ${a.bedrock||'-'}  cổng ${a.bedrockPort||'-'}`;
     const qr=a.bedrock?`<img alt="QR" src="/api/qr?text=${encodeURIComponent(a.bedrock+':'+a.bedrockPort)}" title="QR địa chỉ Bedrock">`:'';
@@ -577,6 +597,7 @@ async function poll(){
   if(r.status===401){showLogin();return}
   S=j;$('main').classList.remove('hidden');
   if(!filled){filled=true;fillSettings(j.settings);$('ver').textContent='v'+j.version;$('dataDir').textContent='Dữ liệu: '+j.dataDir;
+    if(j.fresh&&j.local&&j.platform!=='android')checkOldData();
     if(window.CrossplayApp)$('bSwitch').classList.remove('hidden');
     if(j.platform==='android'){document.body.classList.add('android');$('bSwitch').textContent='⌂ Màn hình chính';if(window.CrossplayApp&&CrossplayApp.stopHost)$('bQuit').classList.remove('hidden');}
     if(!j.local){document.querySelectorAll('.pc-only').forEach(e=>e.classList.add('hidden'));$('footer').classList.add('hidden');$('rPinRow').classList.add('hidden');$('rOn').disabled=true}}
@@ -595,15 +616,18 @@ async function poll(){
       (g.checked?`📱 <b>Bedrock:</b> cần bản <b>${esc(g.bedrockFrom)}${g.bedrockTo&&g.bedrockTo!==g.bedrockFrom?' – '+esc(g.bedrockTo):''}</b>. APK cũ hơn sẽ báo “Outdated client” – hãy cập nhật Minecraft.`:'📱 <b>Bedrock:</b> cập nhật Minecraft bản mới nhất.');}
   else vb.classList.add('hidden');
   document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('on',b.dataset.m===j.settings.netMode));
-  $('netPanel').innerHTML=netPanel();$('share').innerHTML=share();
-  appendLog($('srvLog'),j.srvLog,srvSeq===0||(j.srvLog.length&&j.srvLog[0].seq<=srvSeq));if(j.srvLog&&j.srvLog.length)srvSeq=j.srvLog[j.srvLog.length-1].seq;
-  appendLog($('netLog'),j.netLog,netSeq===0||(j.netLog.length&&j.netLog[0].seq<=netSeq));if(j.netLog&&j.netLog.length)netSeq=j.netLog[j.netLog.length-1].seq;
+  {const h=netPanel();if(h!==window.__netHtml){window.__netHtml=h;$('netPanel').innerHTML=h}
+    // khối "dùng lại playit cũ" chỉ vẽ một lần để không mất nội dung đang gõ / kết quả tìm kiếm
+    const want=j.settings.netMode==='playit'&&j.platform!=='android';const box=$('netReuse');
+    if(want&&!box.firstChild)box.innerHTML=PL_REUSE;else if(!want&&box.firstChild)box.innerHTML=''}$('share').innerHTML=share();
+  appendLog($('srvLog'),j.srvLog,srvSeq===0||((j.srvLog||[]).length&&(j.srvLog||[])[0].seq<=srvSeq));if(j.srvLog&&(j.srvLog||[]).length)srvSeq=j.srvLog[(j.srvLog||[]).length-1].seq;
+  appendLog($('netLog'),j.netLog,netSeq===0||((j.netLog||[]).length&&(j.netLog||[])[0].seq<=netSeq));if(j.netLog&&(j.netLog||[]).length)netSeq=j.netLog[(j.netLog||[]).length-1].seq;
   // người chơi
-  $('onlineCount').textContent='('+j.players.length+')';
-  $('online').innerHTML=tbl(j.players.map(p=>`<tr><td>${p.bedrock?'📱':'☕'} ${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('op','${esc(p.name)}')">OP</button> <button class="copy" onclick="playerAct('kick','${esc(p.name)}')">Kick</button></td></tr>`),j.phase==='running'?'Chưa có ai online':'Server chưa chạy');
+  $('onlineCount').textContent='('+(j.players||[]).length+')';
+  $('online').innerHTML=tbl((j.players||[]).map(p=>`<tr><td>${p.bedrock?'📱':'☕'} ${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('op','${esc(p.name)}')">OP</button> <button class="copy" onclick="playerAct('kick','${esc(p.name)}')">Kick</button></td></tr>`),j.phase==='running'?'Chưa có ai online':'Server chưa chạy');
   if(document.activeElement!==$('wlToggle'))$('wlToggle').checked=j.whitelistOn;
-  $('wlist').innerHTML=tbl(j.whitelist.map(p=>`<tr><td>${p.name.startsWith('.')?'📱':'☕'} ${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('whitelist-remove','${esc(p.name)}',${p.name.startsWith('.')})">Xoá</button></td></tr>`),'Danh sách trống');
-  $('ops').innerHTML=tbl(j.ops.map(p=>`<tr><td>${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('deop','${esc(p.name)}')">Bỏ OP</button></td></tr>`),'Chưa có OP');
+  $('wlist').innerHTML=tbl((j.whitelist||[]).map(p=>`<tr><td>${p.name.startsWith('.')?'📱':'☕'} ${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('whitelist-remove','${esc(p.name)}',${p.name.startsWith('.')})">Xoá</button></td></tr>`),'Danh sách trống');
+  $('ops').innerHTML=tbl((j.ops||[]).map(p=>`<tr><td>${esc(p.name)}</td><td style="text-align:right"><button class="copy" onclick="playerAct('deop','${esc(p.name)}')">Bỏ OP</button></td></tr>`),'Chưa có OP');
   // world
   const ws=$('worldSel');if(document.activeElement!==ws){const names=[...new Set([...(j.worlds||[]),j.settings.level])];ws.innerHTML=names.map(n=>`<option ${n===j.settings.level?'selected':''}>${esc(n)}</option>`).join('')}
   $('backups').innerHTML=tbl((j.backups||[]).map(b=>`<tr><td>${esc(b.name)}</td><td class="mute">${(b.size/1e6).toFixed(1)} MB · ${esc(b.time)}</td><td style="text-align:right"><a class="copy" style="color:var(--blue)" href="/api/backup/download?name=${encodeURIComponent(b.name)}">Tải về</a> <button class="copy" onclick="restore('${esc(b.name)}')">Khôi phục</button></td></tr>`),'Chưa có bản sao lưu');

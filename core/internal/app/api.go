@@ -18,6 +18,7 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
+	"crossplay/internal/datadir"
 	"crossplay/internal/mods"
 	"crossplay/internal/platform"
 	"crossplay/internal/plugins"
@@ -229,6 +230,46 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 		ok(w)
 	}))
 	mux.HandleFunc("/api/playit/link", post(func(w http.ResponseWriter, r *http.Request) { a.PlayitLinkNow(); ok(w) }))
+	mux.HandleFunc("/api/data/old", func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))
+			return
+		}
+		writeJSON(w, map[string]any{"current": a.Base, "found": datadir.Find(a.AppExe, a.Base)})
+	})
+	mux.HandleFunc("/api/data/use", post(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))
+			return
+		}
+		var b struct{ Path string }
+		decode(r, &b)
+		okPath := false
+		for _, o := range datadir.Find(a.AppExe, a.Base) {
+			if o.Path == b.Path {
+				okPath = true
+			}
+		}
+		if !okPath {
+			writeErr(w, 400, errors.New("thư mục không nằm trong danh sách dữ liệu cũ tìm thấy"))
+			return
+		}
+		if err := datadir.WritePointer(a.AppExe, b.Path); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		ok(w)
+		go a.RestartApp()
+	}))
+	mux.HandleFunc("/api/data/default", post(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))
+			return
+		}
+		datadir.ClearPointer(a.AppExe)
+		ok(w)
+		go a.RestartApp()
+	}))
 	mux.HandleFunc("/api/playit/existing", func(w http.ResponseWriter, r *http.Request) {
 		if !isLoopback(r) {
 			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính"))

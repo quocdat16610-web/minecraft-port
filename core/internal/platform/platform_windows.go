@@ -161,3 +161,11 @@ func HideConsole() {
 }
 
 func AutostartSupported() bool { return true }
+
+// RestartSelf chạy lại chương trình, tách khỏi job (job của bản cũ sẽ tắt khi bản cũ thoát).
+func RestartSelf(exe string, args, env []string) error {
+	cmd := exec.Command(exe, args...)
+	cmd.Env = env
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_BREAKAWAY_FROM_JOB}
+	return cmd.Start()
+}
