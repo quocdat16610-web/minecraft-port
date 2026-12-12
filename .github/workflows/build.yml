@@ -52,7 +52,11 @@ jobs:
         run: |
           pip install --quiet pillow
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > android/crossplay-release.p12
+            printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > android/crossplay-release.p12
+            KEYSTORE_PASS=$(printf '%s' "$KEYSTORE_PASS" | tr -d ' \r\n\t')
+            export KEYSTORE_PASS
+            # Chỉ in thông tin để đối chiếu, không in mật khẩu
+            echo "keystore sha256=$(sha256sum android/crossplay-release.p12 | cut -c1-12) passlen=${#KEYSTORE_PASS}"
           else
             echo "::warning::Chưa có secret ANDROID_KEYSTORE_B64 – APK được ký bằng khoá tạm, KHÔNG cài đè được lên bản đã cài."
             unset KEYSTORE_PASS
