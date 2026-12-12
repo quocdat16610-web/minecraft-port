@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 T=tools; C=${CACHE:-$HOME/.cache/crossplay-android}; mkdir -p "$C"
 M=https://repo1.maven.org/maven2
-get(){ [ -f "$C/$2" ] || curl -sSfo "$C/$2" "$M/$1/$2"; }
+get(){ [ -f "$C/$2" ] || curl -sSf --retry 6 --retry-delay 15 --retry-all-errors -o "$C/$2.part" "$M/$1/$2" && { [ -f "$C/$2" ] || mv "$C/$2.part" "$C/$2"; }; }
 # android-all (Robolectric) = framework Android 9 đầy đủ, chỉ dùng để biên dịch
 get org/robolectric/android-all/9-robolectric-4913185-2 android-all-9-robolectric-4913185-2.jar
 get com/jakewharton/android/repackaged/dalvik-dx/16.0.1 dalvik-dx-16.0.1.jar
