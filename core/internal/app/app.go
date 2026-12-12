@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"crossplay/internal/logbuf"
+	"crossplay/internal/mods"
 	"crossplay/internal/netmode"
 	"crossplay/internal/platform"
 	"crossplay/internal/plugins"
@@ -42,6 +43,9 @@ type Settings struct {
 	BedrockCompat string `json:"bedrockCompat"`
 	RemoteEnabled bool   `json:"remoteEnabled"`
 	RemotePIN     string `json:"remotePin"`
+	// Loại server: "paper" (plugin) hoặc "fabric" (mod). Hydraulic: cho điện thoại thấy khối/vật phẩm của mod (thử nghiệm).
+	ServerType string `json:"serverType"`
+	Hydraulic  bool   `json:"hydraulic"`
 	// Chạy 24/7
 	AutoRestart      bool   `json:"autoRestart"`      // tự khởi động lại khi server sập hoặc treo
 	AutoStartServer  bool   `json:"autoStartServer"`  // tự mở server khi chạy Crossplay Host
@@ -80,6 +84,7 @@ type App struct {
 	NetLog *logbuf.Buffer
 
 	Plugins *plugins.Manager
+	Mods    *mods.Manager
 
 	al always
 
@@ -100,6 +105,7 @@ type App struct {
 	activeVer   string
 	activeNet   string
 	versions    []setup.VersionInfo
+	versType    string
 	versAt      time.Time
 	stopping    bool
 	needRestart bool // đã đổi plugin khi server đang chạy
@@ -110,6 +116,7 @@ func New(base, appExe string, echo func(string)) *App {
 		SrvLog: logbuf.New(2000, nil), NetLog: logbuf.New(800, echo), phase: "idle", pct: -1}
 	a.settings = defaults()
 	a.settings.AutoRestart, a.settings.KeepAwake, a.settings.BackupKeep = true, true, 7
+	a.settings.ServerType = "paper"
 	if b, err := os.ReadFile(filepath.Join(base, "settings.json")); err == nil {
 		json.Unmarshal(b, &a.settings)
 	}
@@ -126,6 +133,8 @@ func New(base, appExe string, echo func(string)) *App {
 		}}
 	a.Plugins = &plugins.Manager{Dir: filepath.Join(a.ServerDir, "plugins"), Log: func(f string, v ...any) { a.SrvLog.Addf("[Crossplay] "+f, v...) }}
 	os.MkdirAll(a.Plugins.Dir, 0o755)
+	a.Mods = &mods.Manager{ServerDir: filepath.Join(a.ServerDir, "mods"), ClientDir: filepath.Join(base, "clientmods"),
+		Log: func(f string, v ...any) { a.SrvLog.Addf("[Crossplay] "+f, v...) }}
 	a.srv = server.New(a.SrvLog)
 	a.srv.Prepare = platform.HideWindow
 	a.srv.OnReady = a.onServerReady
@@ -185,6 +194,12 @@ func (a *App) UpdateSettings(s Settings) error {
 	if !regexp.MustCompile(`^\d{6}$`).MatchString(s.RemotePIN) {
 		return errors.New("mã PIN phải gồm 6 chữ số")
 	}
+	if s.ServerType == "" {
+		s.ServerType = "paper"
+	}
+	if s.ServerType != "paper" && s.ServerType != "fabric" {
+		return errors.New("loại server không hợp lệ")
+	}
 	if err := validateAlways(&s); err != nil {
 		return err
 	}
@@ -216,18 +231,25 @@ func (a *App) fail(err error) {
 // Versions có cache 20 phút.
 func (a *App) Versions(force bool) ([]setup.VersionInfo, error) {
 	a.mu.Lock()
-	if !force && a.versions != nil && time.Since(a.versAt) < 20*time.Minute {
+	typ := a.settings.ServerType
+	if !force && a.versions != nil && a.versType == typ && time.Since(a.versAt) < 20*time.Minute {
 		v := a.versions
 		a.mu.Unlock()
 		return v, nil
 	}
 	a.mu.Unlock()
-	v, err := setup.Versions()
+	var v []setup.VersionInfo
+	var err error
+	if typ == "fabric" {
+		v, err = setup.FabricVersions()
+	} else {
+		v, err = setup.Versions()
+	}
 	if err != nil {
 		return nil, err
 	}
 	a.mu.Lock()
-	a.versions, a.versAt = v, time.Now()
+	a.versions, a.versType, a.versAt = v, typ, time.Now()
 	a.mu.Unlock()
 	return v, nil
 }
@@ -263,7 +285,7 @@ func (a *App) prepareAndStart(s Settings) {
 	in.Status("Kiểm tra phiên bản", -1)
 	vs, err := a.Versions(false)
 	if err != nil {
-		a.fail(fmt.Errorf("không kết nối được PaperMC để chọn phiên bản (máy có Internet không?): %w", err))
+		a.fail(fmt.Errorf("không lấy được danh sách phiên bản (máy có Internet không?): %w", err))
 		return
 	}
 	ver := s.Version
@@ -277,7 +299,7 @@ func (a *App) prepareAndStart(s Settings) {
 	if ver == "" || !found {
 		rec, ok := setup.Recommended(vs)
 		if !ok {
-			a.fail(errors.New("không tìm được phiên bản nào vừa có Paper ổn định vừa được Geyser hỗ trợ"))
+			a.fail(errors.New("không tìm được phiên bản nào vừa ổn định vừa được Geyser hỗ trợ"))
 			return
 		}
 		info = rec
@@ -290,13 +312,13 @@ func (a *App) prepareAndStart(s Settings) {
 			}
 		}
 		if !found {
-			a.fail(fmt.Errorf("chế độ Bedrock cũ cần server Minecraft %s nhưng không tìm thấy bản Paper này", setup.GeyserLegacyJava))
+			a.fail(fmt.Errorf("chế độ Bedrock cũ cần server Minecraft %s nhưng không tìm thấy bản này", setup.GeyserLegacyJava))
 			return
 		}
 		a.SrvLog.Addf("[Crossplay] Chế độ Bedrock cũ chỉ chạy với server %s – tự chuyển sang bản này.", setup.GeyserLegacyJava)
 	}
 	if !info.Stable {
-		a.fail(fmt.Errorf("Minecraft %s mới có bản Paper thử nghiệm. Hãy chọn bản có chữ \"khuyên dùng\"", info.Version))
+		a.fail(fmt.Errorf("Minecraft %s mới có bản thử nghiệm. Hãy chọn bản có chữ \"khuyên dùng\"", info.Version))
 		return
 	}
 	if !info.Geyser && s.BedrockCompat == "" {
@@ -311,36 +333,15 @@ func (a *App) prepareAndStart(s Settings) {
 		a.setPhase("idle", "")
 		return
 	}
-	plugins := filepath.Join(a.ServerDir, "plugins")
-	os.MkdirAll(plugins, 0o755)
-	jar, err := in.EnsurePaper(info.Version, a.ServerDir)
-	if err == nil {
-		if s.BedrockCompat == "26.30" {
-			a.SrvLog.Addf("[Crossplay] Chế độ Bedrock cũ: dùng Geyser %s-b%s (Bedrock 26.30 – 26.52).", setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
-			err = in.EnsureGeyserBuild("geyser", "spigot", filepath.Join(plugins, "Geyser-Spigot.jar"), setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
-		} else {
-			err = in.EnsureGeyserProject("geyser", "spigot", filepath.Join(plugins, "Geyser-Spigot.jar"))
-		}
-	}
-	if err == nil {
-		err = in.EnsureGeyserProject("floodgate", "spigot", filepath.Join(plugins, "floodgate-spigot.jar"))
+	var jar string
+	if s.ServerType == "fabric" {
+		jar, err = a.prepareFabric(in, s, info)
+	} else {
+		jar, err = a.preparePaper(in, s, info)
 	}
 	if err != nil {
 		a.fail(err)
 		return
-	}
-	for _, p := range []struct{ slug, file string }{{"viaversion", "ViaVersion.jar"}, {"viabackwards", "ViaBackwards.jar"}} {
-		if err := in.EnsureModrinth(p.slug, filepath.Join(plugins, p.file), 24*time.Hour); err != nil {
-			a.SrvLog.Addf("[Crossplay] Bỏ qua %s: %v", p.file, err)
-		}
-	}
-	authme := filepath.Join(plugins, "AuthMe.jar")
-	if s.LoginPlugin {
-		if err := in.EnsureModrinth("authmereloaded", authme, 72*time.Hour); err != nil {
-			a.SrvLog.Addf("[Crossplay] Không tải được AuthMe: %v", err)
-		}
-	} else if setup.Exists(authme) {
-		os.Rename(authme, authme+".disabled")
 	}
 	if a.cancelled() {
 		a.setPhase("idle", "")
@@ -378,7 +379,8 @@ func (a *App) prepareAndStart(s Settings) {
 	a.phase, a.detail, a.pct = "starting", "Server đang khởi động (lần đầu mất 1–2 phút)…", -1
 	a.mu.Unlock()
 	opts := server.Options{Dir: a.ServerDir, Java: java, Jar: jar, RAMMB: s.RAMMB, Props: props,
-		GeyserCfg: server.GeyserConfig{ServerName: s.Motd, Motd: s.Motd}}
+		Fabric:    s.ServerType == "fabric",
+		GeyserCfg: server.GeyserConfig{ServerName: s.Motd, Motd: s.Motd, Fabric: s.ServerType == "fabric"}}
 	if runtime.GOOS == "android" {
 		opts.Env = setup.AndroidJavaEnv(java, a.Base)
 		opts.ExtraFlags = []string{"-Djava.io.tmpdir=" + filepath.Join(a.Base, "tmp")}
@@ -593,3 +595,89 @@ func (a *App) AutoStartIfEnabled() {
 		a.Start()
 	}
 }
+
+// preparePaper tải Paper + Geyser/Floodgate/Via (+AuthMe); trả về đường dẫn jar.
+func (a *App) preparePaper(in *setup.Installer, s Settings, info setup.VersionInfo) (string, error) {
+	plugins := filepath.Join(a.ServerDir, "plugins")
+	os.MkdirAll(plugins, 0o755)
+	jar, err := in.EnsurePaper(info.Version, a.ServerDir)
+	if err == nil {
+		if s.BedrockCompat == "26.30" {
+			a.SrvLog.Addf("[Crossplay] Chế độ Bedrock cũ: dùng Geyser %s-b%s (Bedrock 26.30 – 26.52).", setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
+			err = in.EnsureGeyserBuild("geyser", "spigot", filepath.Join(plugins, "Geyser-Spigot.jar"), setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
+		} else {
+			err = in.EnsureGeyserProject("geyser", "spigot", filepath.Join(plugins, "Geyser-Spigot.jar"))
+		}
+	}
+	if err == nil {
+		err = in.EnsureGeyserProject("floodgate", "spigot", filepath.Join(plugins, "floodgate-spigot.jar"))
+	}
+	if err != nil {
+		return "", err
+	}
+	for _, p := range []struct{ slug, file string }{{"viaversion", "ViaVersion.jar"}, {"viabackwards", "ViaBackwards.jar"}} {
+		if err := in.EnsureModrinth(p.slug, filepath.Join(plugins, p.file), 24*time.Hour); err != nil {
+			a.SrvLog.Addf("[Crossplay] Bỏ qua %s: %v", p.file, err)
+		}
+	}
+	authme := filepath.Join(plugins, "AuthMe.jar")
+	if s.LoginPlugin {
+		if err := in.EnsureModrinth("authmereloaded", authme, 72*time.Hour); err != nil {
+			a.SrvLog.Addf("[Crossplay] Không tải được AuthMe: %v", err)
+		}
+	} else if setup.Exists(authme) {
+		os.Rename(authme, authme+".disabled")
+	}
+	return jar, nil
+}
+
+// prepareFabric tải server Fabric + Fabric API + Geyser/Floodgate (+ViaFabric, +Hydraulic). Mod của người dùng nằm cùng thư mục mods.
+func (a *App) prepareFabric(in *setup.Installer, s Settings, info setup.VersionInfo) (string, error) {
+	game := info.Version
+	modsDir := filepath.Join(a.ServerDir, "mods")
+	os.MkdirAll(modsDir, 0o755)
+	jar, err := in.EnsureFabricServer(game, a.ServerDir)
+	if err != nil {
+		return "", err
+	}
+	fab := []string{"fabric"}
+	if err := in.EnsureModrinthFor("fabric-api", fab, game, filepath.Join(modsDir, "fabric-api.jar")); err != nil {
+		return "", fmt.Errorf("Fabric API: %w", err)
+	}
+	gdst := filepath.Join(modsDir, "Geyser-Fabric.jar")
+	if s.BedrockCompat == "26.30" {
+		a.SrvLog.Addf("[Crossplay] Chế độ Bedrock cũ: dùng Geyser %s-b%s (Bedrock 26.30 – 26.52).", setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
+		err = in.EnsureGeyserBuild("geyser", "fabric", gdst, setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
+	} else {
+		err = in.EnsureGeyserProject("geyser", "fabric", gdst)
+	}
+	if err != nil {
+		return "", err
+	}
+	// Floodgate cho Fabric lấy từ Modrinth (trang tải của GeyserMC chỉ có bản Spigot/Bungee/Velocity)
+	if err := in.EnsureModrinthFor("floodgate", fab, game, filepath.Join(modsDir, "floodgate-fabric.jar")); err != nil {
+		return "", fmt.Errorf("Floodgate: %w", err)
+	}
+	if err := in.EnsureModrinthFor("viafabric", fab, game, filepath.Join(modsDir, "ViaFabric.jar")); err != nil {
+		a.SrvLog.Addf("[Crossplay] Bỏ qua ViaFabric: %v", err)
+	}
+	hyd := filepath.Join(modsDir, "Hydraulic.jar")
+	switch {
+	case s.Hydraulic && setup.CmpVersion(game, "26.3") >= 0:
+		if err := in.EnsureGeyserProject("hydraulic", "fabric", hyd); err != nil {
+			a.SrvLog.Addf("[Crossplay] Không tải được Hydraulic: %v", err)
+		}
+		os.Remove(hyd + ".disabled")
+	default:
+		if s.Hydraulic {
+			a.SrvLog.Addf("[Crossplay] Hydraulic cần Minecraft 26.3 trở lên – bỏ qua với bản %s.", game)
+		}
+		if setup.Exists(hyd) {
+			os.Rename(hyd, hyd+".disabled")
+		}
+	}
+	return jar, nil
+}
+
+// GameVersion: phiên bản Minecraft của server (đang chạy, hoặc sắp chạy).
+func (a *App) GameVersion() string { return a.PluginGameVersion() }

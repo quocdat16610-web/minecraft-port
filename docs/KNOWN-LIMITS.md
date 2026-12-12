@@ -27,6 +27,15 @@
 - Đóng cửa sổ đen thì Windows chỉ cho khoảng 5 giây để dọn dẹp, có thể không kịp lưu world. Hãy bấm **Tắt server** trước.
 - Cửa sổ giao diện dùng Edge chế độ app. Không có Edge thì mở bằng trình duyệt mặc định.
 
+## Mod / Fabric
+- Server Fabric: Fabric 0.20.1 + Fabric API + **Geyser-Fabric** + **Floodgate (bản Fabric từ Modrinth)** + ViaFabric (+ Hydraulic nếu bật). Đã chạy thử thật với Minecraft 26.3 (Geyser báo "Java: 26.3, Bedrock: 26.40 – 26.70", chế độ Bedrock cũ 26.30–26.52 cũng chạy).
+- **Mod chỉ lấy bản đúng phiên bản Minecraft** của server (Fabric không dùng chéo bản). Đổi phiên bản server thì mod cũ trong `mods/` có thể báo lỗi khi mở: hãy gỡ rồi cài lại.
+- **Điện thoại không chạy được mod Java.** Hydraulic (1.0.0) còn rất sơ khai: cần Minecraft ≥ 26.3, chỉ chuyển một phần khối/vật phẩm; chưa kiểm tra với mod thật nào.
+- **Whitelist/OP trên Fabric (Minecraft gốc, chế độ offline) hạ tên về chữ thường** nên UUID sai với tên có chữ hoa. Đã chứng minh bằng một client giả: lệnh gốc làm người chơi `JavaGuy` bị từ chối "not whitelisted". App tự ghi `whitelist.json` với UUID đúng cho Java. Lệnh **OP / deop / ban / pardon** theo tên không làm được khi người đó offline, nên app chỉ cho phép khi họ đang online.
+- Trên Fabric, TPS được suy ra từ `tick query` (mspt), không phải số TPS thật của Paper.
+- **TLauncher:** nút "Cài Fabric cho TLauncher" ghi profile `fabric-loader-…` vào `%APPDATA%\.minecraft\versions` (giống trình cài Fabric chính thức) và "Chép mod" ghi vào `%APPDATA%\.minecraft\mods`. **Chưa thử với TLauncher thật.** Nếu TLauncher của bạn dùng thư mục game khác, hãy chép tay từ file zip. Thêm nữa, TLauncher có thể không hiện phiên bản tự thêm; khi đó cài Fabric bằng trình cài chính thức tại fabricmc.net.
+- Mod chỉ cài ở máy chơi mà server không có (vd. Sodium) vào được server Fabric lẫn Paper. Mod bắt buộc có ở cả hai phía thì người chơi PC thiếu mod sẽ bị từ chối khi vào.
+
 ## Chạy 24/7
 - Chỉ chạy được khi **máy tính bật suốt**. Chạy khi mở Windows dùng khoá Registry `HKCU\...\Run`, nên cần **đăng nhập** Windows (không chạy ở màn hình đăng nhập). Chưa có chế độ Windows Service.
 - Phát hiện treo bằng cách ping status Java (TCP 25565) mỗi 30 giây, hỏng 6 lần liên tiếp mới buộc dừng; **buộc dừng không lưu world** nên có thể mất vài phút dữ liệu gần nhất (Paper tự lưu định kỳ).

@@ -47,6 +47,23 @@ Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Mine
 - Trang này còn hiện thời gian chạy liên tục, TPS (độ mượt, tối đa 20), số lần tự khởi động lại và lần sao lưu gần nhất.
 - **Điều kiện để thật sự 24/7:** máy tính phải bật suốt, cắm điện, đã đăng nhập Windows (có thể đặt tự đăng nhập), và đặt Nguồn → "Không bao giờ ngủ khi cắm điện". Mất điện hoặc mất mạng thì server dừng.
 
+## Mod (tab 🧱 Mod) – cài trên server hoặc trên TLauncher, tuỳ bạn
+Có **hai nơi** để cài mod, và bạn chọn cái nào cũng được:
+
+**① Mod ở máy chơi (TLauncher)** – tăng FPS, bản đồ nhỏ, shader… Không cần server Fabric, điện thoại không bị ảnh hưởng.
+1. Tab 🧱 Mod → mục **Mod cho máy chơi** → tìm hoặc bấm **Cài** ở mod gợi ý (vd. Sodium).
+2. Bấm **① Cài Fabric cho TLauncher** (một lần cho mỗi phiên bản Minecraft), rồi **② Chép mod vào TLauncher**.
+3. Mở TLauncher, chọn phiên bản có tên `fabric-loader-…` và vào chơi.
+- Bạn bè dùng máy khác: bấm **⬇ Tải gói mod (.zip)** rồi gửi cho họ (trong zip có hướng dẫn).
+
+**② Mod ở server** – mod thay đổi thế giới, quái, khối… cho cả nhóm.
+1. Tab 🧱 Mod → chọn **Fabric – dùng Mod** (cần tắt server trước) → bấm Mở server.
+2. Mục **Mod cài trên server** → cài mod → **↻ Khởi động lại server**.
+3. Mod nào ghi **"TLauncher phải cài mod này"** thì app **tự thêm vào gói máy chơi**. Người chơi PC làm như ở mục ① (hoặc nhận file zip).
+- **Điện thoại (Bedrock) không chạy được mod Java.** Mod chỉ chạy phía server (tối ưu, quản lý…) thì không ảnh hưởng gì. Mod thêm khối/vật phẩm mới thì điện thoại sẽ không thấy đúng, trừ khi bật **Hydraulic** (thử nghiệm: mod đơn giản có thể hiện được, mod phức tạp thường lỗi).
+- Server Fabric **không chạy plugin** (tab 🧩). World dùng chung với Paper, đổi qua lại được.
+- Whitelist/OP trên Fabric: người chơi Java có chữ **hoa** trong tên được app xử lý riêng cho đúng. Riêng **OP / Cấm** chỉ dùng được khi người đó đang **online**.
+
 ## Plugin (thêm tính năng cho cả nhóm)
 Tab **🧩 Plugin**: chọn plugin gợi ý hoặc tìm theo từ khoá → **Cài** → bấm **↻ Khởi động lại server**.
 - Plugin chạy trên server nên **cả TLauncher lẫn điện thoại** đều dùng được, không ai phải cài thêm gì.

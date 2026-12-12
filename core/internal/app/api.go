@@ -18,8 +18,10 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
+	"crossplay/internal/mods"
 	"crossplay/internal/platform"
 	"crossplay/internal/plugins"
+	"crossplay/internal/setup"
 )
 
 // ------------------------------------------------------------- xác thực
@@ -254,6 +256,14 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 		case "backups":
 			os.MkdirAll(a.BackupDir, 0o755)
 			dir = a.BackupDir
+		case "clientmods":
+			os.MkdirAll(a.Mods.ClientDir, 0o755)
+			dir = a.Mods.ClientDir
+		case "minecraft":
+			if d := mods.MinecraftDir(); d != "" {
+				os.MkdirAll(filepath.Join(d, "mods"), 0o755)
+				dir = filepath.Join(d, "mods")
+			}
 		}
 		platform.OpenFolder(dir)
 		ok(w)
@@ -361,6 +371,107 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 			time.Sleep(500 * time.Millisecond)
 			os.Exit(0)
 		}()
+	}))
+	mux.HandleFunc("/api/mods", func(w http.ResponseWriter, r *http.Request) {
+		mc := mods.MinecraftDir()
+		_, mcErr := os.Stat(mc)
+		writeJSON(w, map[string]any{
+			"server": a.Mods.List("server"), "client": a.Mods.List("client"), "suggested": mods.Suggested,
+			"gameVersion": a.GameVersion(), "serverType": a.Settings().ServerType, "needRestart": a.NeedRestart(),
+			"minecraftDir": mc, "minecraftDirOK": mc != "" && mcErr == nil, "canInstallLocal": isLoopback(r) && mc != "",
+		})
+	})
+	mux.HandleFunc("/api/mods/search", func(w http.ResponseWriter, r *http.Request) {
+		hits, err := a.Mods.Search(r.URL.Query().Get("q"), a.GameVersion(), r.URL.Query().Get("target"))
+		if err != nil {
+			writeErr(w, 502, err)
+			return
+		}
+		writeJSON(w, map[string]any{"hits": hits})
+	})
+	mux.HandleFunc("/api/mods/install", post(func(w http.ResponseWriter, r *http.Request) {
+		var b struct{ Target, ID string }
+		decode(r, &b)
+		done, err := a.Mods.Install(b.Target, strings.TrimSpace(b.ID), a.GameVersion())
+		if len(done) > 0 && b.Target == "server" {
+			a.PluginsChanged()
+		}
+		if err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		writeJSON(w, map[string]any{"installed": done})
+	}))
+	mux.HandleFunc("/api/mods/remove", post(func(w http.ResponseWriter, r *http.Request) {
+		var b struct{ Target, File string }
+		decode(r, &b)
+		if err := a.Mods.Remove(b.Target, b.File); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		if b.Target == "server" {
+			a.PluginsChanged()
+		}
+		ok(w)
+	}))
+	mux.HandleFunc("/api/mods/enable", post(func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Target, File string
+			On           bool
+		}
+		decode(r, &b)
+		if err := a.Mods.SetEnabled(b.Target, b.File, b.On); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		if b.Target == "server" {
+			a.PluginsChanged()
+		}
+		ok(w)
+	}))
+	mux.HandleFunc("/api/mods/pack.zip", func(w http.ResponseWriter, r *http.Request) {
+		tmp := filepath.Join(a.Base, "downloads", "crossplay-modpack.zip")
+		os.MkdirAll(filepath.Dir(tmp), 0o755)
+		if err := a.Mods.ExportPack(tmp, a.GameVersion()); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		w.Header().Set("Content-Disposition", `attachment; filename="crossplay-modpack.zip"`)
+		http.ServeFile(w, r, tmp)
+	})
+	mux.HandleFunc("/api/mods/install-launcher", post(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính của bạn"))
+			return
+		}
+		n, err := a.Mods.InstallToLauncher(mods.MinecraftDir())
+		if err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		a.NetLog.Addf("Đã chép %d mod vào %s", n, filepath.Join(mods.MinecraftDir(), "mods"))
+		writeJSON(w, map[string]any{"count": n, "dir": filepath.Join(mods.MinecraftDir(), "mods")})
+	}))
+	mux.HandleFunc("/api/mods/install-fabric-client", post(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopback(r) {
+			writeErr(w, 403, errors.New("chỉ làm được trên chính máy tính của bạn"))
+			return
+		}
+		game := a.GameVersion()
+		if game == "" {
+			writeErr(w, 400, errors.New("chưa biết phiên bản Minecraft của server"))
+			return
+		}
+		id, body, err := setup.FabricClientProfile(game)
+		if err == nil {
+			err = mods.InstallFabricProfile(mods.MinecraftDir(), id, body)
+		}
+		if err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		a.NetLog.Addf("Đã cài Fabric cho TLauncher: %s", id)
+		writeJSON(w, map[string]string{"id": id})
 	}))
 	mux.HandleFunc("/api/restart", post(func(w http.ResponseWriter, r *http.Request) { go a.Restart(); ok(w) }))
 	mux.HandleFunc("/api/plugins", func(w http.ResponseWriter, r *http.Request) {

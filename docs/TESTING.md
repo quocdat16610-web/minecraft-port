@@ -134,3 +134,18 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 | K7 | Tick "Chạy khi đăng nhập Windows" + "Tự mở server". Đăng xuất rồi đăng nhập lại | Không hiện cửa sổ đen; ~1–2 phút sau điện thoại vào được server. Bấm đúp exe thì mở giao diện |
 | K8 | Tick "Không cho máy ngủ", để máy 30 phút không động vào (cài sleep sau 10 phút) | Máy không ngủ, màn hình có thể tắt, người chơi không bị văng |
 | K9 | ⏻ Thoát Crossplay Host | Server lưu world và tắt, không còn `java.exe` trong Task Manager |
+
+## L. Mod
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| L1 | Tab 🧱 Mod → Mod cho máy chơi → Cài **Sodium** → ① Cài Fabric cho TLauncher → ② Chép mod vào TLauncher | Có thư mục `%APPDATA%\.minecraft\versions\fabric-loader-…` và file `sodium.jar` trong `mods` |
+| L2 | Mở TLauncher | Thấy phiên bản `fabric-loader-…-26.3`. Mở được game, trong game có Sodium (F3 ghi "Sodium") |
+| L3 | Vào server Paper (đang chạy) bằng phiên bản Fabric + Sodium ở máy chơi | Vào được bình thường |
+| L4 | Tắt server → chọn **Fabric** → Mở server | Lần đầu tải Fabric + mod lõi (3–5 phút). Trạng thái "Đang chạy", khung xanh ghi Java 26.3 + dải Bedrock |
+| L5 | Điện thoại vào server Fabric (Servers → Add Server) | Vào được như bản Paper |
+| L6 | Cài mod server (Lithium) → ↻ Khởi động lại | Log có `lithium`; người chơi vào lại bình thường |
+| L7 | Tìm một mod có nhãn "TLauncher phải cài mod này", cài lên server | Mod tự xuất hiện trong **Gói mod máy chơi**. Người chơi PC thiếu mod bị từ chối, có mod thì vào được |
+| L8 | Whitelist một tên Java có chữ hoa (vd. `HocSinh01`), bật whitelist | Người chơi TLauncher đúng tên đó vào được, người lạ bị từ chối |
+| L9 | Bật **Hydraulic** → khởi động lại server | Log có "Hydraulic … Converting pack". Điện thoại vào được (ghi lại mod nào hiện được/không) |
+| L10 | ⬇ Tải gói mod (.zip) → giải nén trên máy bạn → làm theo `HUONG-DAN.txt` | Máy đó có mod và vào được server |
+| L11 | Chuyển lại Paper | Mở server Paper bình thường, world còn nguyên |

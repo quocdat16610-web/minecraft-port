@@ -55,6 +55,7 @@ type Options struct {
 	Props      map[string]string
 	GeyserCfg  GeyserConfig
 	ExtraFlags []string
+	Fabric     bool     // server Fabric (mod) thay vì Paper (plugin)
 	Env        []string // biến môi trường thêm (Android: LD_LIBRARY_PATH, TMPDIR…)
 }
 
@@ -223,6 +224,7 @@ var (
 	joinRe      = regexp.MustCompile(`\]: (?:\[[^\]]*\] )?([.\w*-]{1,32}) joined the game`)
 	leftRe      = regexp.MustCompile(`\]: (?:\[[^\]]*\] )?([.\w*-]{1,32}) left the game`)
 	listRe      = regexp.MustCompile(`There are (\d+) of a max of (\d+) players online:(.*)$`)
+	tickRe      = regexp.MustCompile(`Average time per tick: ([0-9.]+)ms`)
 	tpsRe       = regexp.MustCompile(`TPS from last [^:]*: (.*)$`)
 	geyserVerRe = regexp.MustCompile(`running Geyser version (\S+).*\(Java: ([^,]+), Bedrock: ([0-9.]+)(?: - ([0-9.]+))?\)`)
 )
@@ -290,6 +292,19 @@ func (s *Server) inspect(line string) bool {
 		s.mu.Lock()
 		delete(s.players, m[1])
 		s.mu.Unlock()
+	}
+	if m := tickRe.FindStringSubmatch(line); m != nil { // lệnh "tick query" của Minecraft gốc/Fabric
+		var ms float64
+		if _, err := fmt.Sscanf(m[1], "%f", &ms); err == nil && ms > 0 {
+			tps := 1000 / ms
+			if tps > 20 {
+				tps = 20
+			}
+			s.mu.Lock()
+			s.tps, s.tpsAt = tps, time.Now()
+			s.mu.Unlock()
+			return false
+		}
 	}
 	if m := tpsRe.FindStringSubmatch(line); m != nil {
 		if v, ok := ParseTPS(m[1]); ok {
@@ -434,7 +449,15 @@ func (s *Server) RefreshPlayers() {
 
 // RefreshTPS gửi "tps" (Paper); dòng kết quả được đọc trong inspect và ẩn khỏi nhật ký.
 func (s *Server) RefreshTPS() {
-	if s.State() == Running {
+	if s.State() != Running {
+		return
+	}
+	s.mu.Lock()
+	fabric := s.opts.Fabric
+	s.mu.Unlock()
+	if fabric {
+		s.Command("tick query") // Fabric/Minecraft gốc không có /tps
+	} else {
 		s.Command("tps")
 	}
 }

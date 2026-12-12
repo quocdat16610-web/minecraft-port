@@ -117,6 +117,7 @@ body.android .pc-only{display:none!important}
       <button class="tab" data-t="net">🌐 Log Mạng</button>
       <button class="tab" data-t="players">👥 Người chơi</button>
       <button class="tab" data-t="always">🕒 24/7</button>
+      <button class="tab" data-t="mods">🧱 Mod</button>
       <button class="tab" data-t="plugins">🧩 Plugin</button>
       <button class="tab" data-t="world">🗺 World</button>
       <button class="tab" data-t="settings">⚙ Cài đặt</button>
@@ -179,7 +180,43 @@ body.android .pc-only{display:none!important}
       </div>
     </div>
 
+    <div data-p="mods" class="hidden">
+      <div id="mdRestart" class="alert a-warn hidden">Đã thay đổi mod của server – cần khởi động lại để áp dụng. <button class="go" onclick="restartSrv()">↻ Khởi động lại server</button></div>
+      <h2>Chọn loại server</h2>
+      <div class="modes" id="mdType"></div>
+      <div id="mdExplain" class="alert a-info small" style="margin-top:10px"></div>
+
+      <div id="mdServerSec" class="hidden">
+        <h2 style="margin-top:16px">🖥 Mod cài trên server <span class="mute small">(mọi người chơi đều dùng được; mod nào đánh dấu “máy chơi phải cài” thì TLauncher cũng cần có)</span></h2>
+        <label class="row small" style="margin:6px 0"><input type="checkbox" id="mdHyd" onchange="mdSetHydraulic(this.checked)"> <b>Cho điện thoại thấy khối/vật phẩm của mod (Hydraulic – thử nghiệm)</b>. Mod đơn giản có thể hiện được, mod phức tạp thường lỗi. Cần Minecraft 26.3 trở lên.</label>
+        <div id="mdSuggest-server" class="grid"></div>
+        <div class="row" style="margin-top:8px"><input id="mdQ-server" style="flex:1" placeholder="Tìm mod cho server…" onkeydown="if(event.key==='Enter')mdSearch('server')"><button onclick="mdSearch('server')">🔍 Tìm</button></div>
+        <table id="mdRes-server" style="margin-top:6px"></table>
+        <h2 style="margin-top:12px">Đã cài trên server</h2>
+        <table id="mdInst-server"></table>
+      </div>
+
+      <h2 style="margin-top:18px">💻 Mod cho máy chơi (TLauncher) <span class="mute small">(chỉ người dùng máy này cần; điện thoại không bị ảnh hưởng)</span></h2>
+      <p class="small mute" style="margin-top:0">Dùng cho mod chỉ chạy ở máy chơi (tăng FPS, bản đồ nhỏ, shader…). Mod bắt buộc phải có ở máy chơi mà bạn cài lên server sẽ <b>tự được thêm vào đây</b>. Cần <b>Fabric</b> cho đúng phiên bản <b id="mdGame">…</b>.</p>
+      <div class="row pc-only" style="margin-bottom:8px">
+        <button onclick="mdInstallFabricClient()">① Cài Fabric cho TLauncher</button>
+        <button class="go" onclick="mdInstallLauncher()">② Chép mod vào TLauncher</button>
+        <button onclick="openFolder('minecraft')">📁 Mở thư mục mods của TLauncher</button>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <a class="copy go" style="text-decoration:none" href="/api/mods/pack.zip">⬇ Tải gói mod (.zip) để gửi bạn bè</a>
+        <button class="pc-only" onclick="openFolder('clientmods')">📁 Thư mục gói mod</button>
+      </div>
+      <div id="mdMcDir" class="small mute"></div>
+      <div id="mdSuggest-client" class="grid"></div>
+      <div class="row" style="margin-top:8px"><input id="mdQ-client" style="flex:1" placeholder="Tìm mod cho máy chơi… (vd: minimap, shader, zoom)" onkeydown="if(event.key==='Enter')mdSearch('client')"><button onclick="mdSearch('client')">🔍 Tìm</button></div>
+      <table id="mdRes-client" style="margin-top:6px"></table>
+      <h2 style="margin-top:12px">Gói mod máy chơi</h2>
+      <table id="mdInst-client"></table>
+    </div>
+
     <div data-p="plugins" class="hidden">
+      <div id="plFabricNote" class="alert a-warn hidden">Server đang ở chế độ <b>Fabric</b> nên plugin không chạy. Dùng tab 🧱 Mod, hoặc chuyển về Paper ở đó.</div>
       <div id="plRestart" class="alert a-warn hidden">Đã thay đổi plugin – cần khởi động lại server để áp dụng. <button class="go" onclick="restartSrv()">↻ Khởi động lại server</button></div>
       <p class="small mute" style="margin-top:0">Plugin chạy trên server nên <b>cả người chơi TLauncher lẫn điện thoại</b> đều dùng được – không ai phải cài gì thêm.
         Tải từ <b>Modrinth</b>, tự chọn bản hợp với server <b id="plVer">…</b>. Plugin có giao diện riêng (menu rương) có thể hơi khác trên điện thoại.</p>
@@ -301,6 +338,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('[data-p]').forEach(p=>p.classList.toggle('hidden',p.dataset.p!==t.dataset.t));
   if(t.dataset.t==='settings'&&!versionsLoaded)loadVersions();
   if(t.dataset.t==='plugins')plLoad();
+  if(t.dataset.t==='mods')mdLoad();
   if(t.dataset.t==='always')fillAlways(true);
 });
 
@@ -311,7 +349,7 @@ async function loadVersions(force){
     versionsLoaded=true;
     const rec=j.versions.find(v=>v.stable&&v.geyser);
     sel.innerHTML='<option value="">Tự chọn bản khuyên dùng'+(rec?' ('+rec.version+')':'')+'</option>'+
-      j.versions.map(v=>`<option value="${v.version}" ${v.stable&&v.geyser?'':'disabled'}>${v.version}${rec&&v.version===rec.version?'  ✔ khuyên dùng':''}${!v.stable?'  ✖ Paper thử nghiệm':(!v.geyser?'  ✖ Geyser chưa hỗ trợ':'')}</option>`).join('');
+      j.versions.map(v=>`<option value="${v.version}" ${v.stable&&v.geyser?'':'disabled'}>${v.version}${rec&&v.version===rec.version?'  ✔ khuyên dùng':''}${!v.stable?'  ✖ thử nghiệm':(!v.geyser?'  ✖ Geyser chưa hỗ trợ':'')}</option>`).join('');
     sel.value=S.settings.version||'';
   }catch(e){sel.innerHTML='<option value="">Tự chọn bản khuyên dùng (không tải được danh sách)</option>'}
 }
@@ -328,6 +366,67 @@ function collect(){
 }
 function saveSettings(){act('/api/settings',collect(),'Đã lưu cài đặt')}
 function saveRemote(){const s=Object.assign({},S.settings,{remoteEnabled:$('rOn').checked,remotePin:val('rPin')});act('/api/settings',s,'Đã lưu')}
+
+// ---------------------------------------------------------------- mod
+let MD=null;
+const SIDE={required:'bắt buộc',optional:'tuỳ chọn',unsupported:'không dùng'};
+async function mdLoad(){
+  try{const r=await fetch('/api/mods');if(r.status===401){showLogin();return}MD=await r.json()}catch(e){return}
+  const fab=MD.serverType==='fabric';
+  $('mdGame').textContent=MD.gameVersion||'?';
+  $('mdRestart').classList.toggle('hidden',!(MD.needRestart&&S&&S.phase==='running'&&fab));
+  $('mdType').innerHTML=[['paper','🧩 Paper – dùng Plugin','Ổn định, nhiều plugin. Người chơi PC và điện thoại không phải cài gì thêm.'],
+    ['fabric','🧱 Fabric – dùng Mod','Cài được mod Fabric trên server. Người chơi PC có thể cần cài cùng mod; điện thoại chỉ thấy phần Hydraulic dịch được.']]
+    .map(x=>`<button class="mode ${MD.serverType===x[0]?'on':''}" onclick="mdSetType('${x[0]}')"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
+  $('mdExplain').innerHTML=fab
+    ?'Đang dùng <b>Fabric</b>. <b>Plugin</b> (tab 🧩) <u>không</u> chạy trên Fabric. World dùng chung với Paper, chuyển qua lại được. Đổi loại server cần tắt rồi mở lại server.'
+    :'Đang dùng <b>Paper</b> (plugin). Muốn cài <b>mod Fabric</b> lên server thì chọn Fabric ở trên. Phần “Mod cho máy chơi” bên dưới dùng được với cả hai loại server.';
+  $('mdServerSec').classList.toggle('hidden',!fab);
+  if(fab){
+    $('mdHyd').checked=!!S.settings.hydraulic;
+    mdSuggest('server');
+    $('mdInst-server').innerHTML=tbl(MD.server.map(p=>mdRow('server',p)),'Chưa có mod');
+  }
+  mdSuggest('client');
+  $('mdInst-client').innerHTML=tbl(MD.client.map(p=>mdRow('client',p)),'Gói trống – cài mod ở trên hoặc từ danh sách tìm kiếm');
+  $('mdMcDir').textContent=MD.minecraftDir?('Thư mục Minecraft: '+MD.minecraftDir+(MD.minecraftDirOK?'':'  (chưa có – hãy mở TLauncher và chạy Minecraft một lần)')):'';
+}
+function mdRow(target,p){
+  const side=target==='server'&&p.client?`<span class="small mute"> · máy chơi: ${SIDE[p.client]||p.client}</span>`:(target==='client'&&p.server?`<span class="small mute"> · server: ${SIDE[p.server]||p.server}</span>`:'');
+  return `<tr><td>${p.core?'🔒 ':''}<b>${esc(p.title)}</b> <span class="mute small">${esc(p.version||(p.manual?'(tự chép vào)':''))}</span>${p.disabled?' <span class="pill p-idle">đang tắt</span>':''}${side}</td>
+    <td style="text-align:right;white-space:nowrap">${p.core?'<span class="small mute">lõi Crossplay</span>':`<button class="copy" onclick="mdEnable('${target}','${esc(p.file)}',${p.disabled})">${p.disabled?'Bật':'Tắt'}</button> <button class="copy" onclick="mdRemove('${target}','${esc(p.file)}','${esc(p.title)}')">Gỡ</button>`}</td></tr>`;
+}
+function mdSuggest(target){
+  const have={};(MD[target]||[]).forEach(p=>{if(p.slug)have[p.slug]=1});
+  $('mdSuggest-'+target).innerHTML=((MD.suggested||{})[target]||[]).map(x=>`<div class="addr" style="display:block"><b>${esc(x.title)}</b><div class="small mute">${esc(x.desc)}</div>
+    <div style="margin-top:6px">${have[x.slug]?'<span class="pill p-run">Đã cài</span>':`<button class="copy go" onclick="mdInstall('${target}','${esc(x.slug)}',this)">Cài</button>`}</div></div>`).join('');
+}
+async function mdSearch(target){
+  const box=$('mdRes-'+target);box.innerHTML='<tr><td class="mute">Đang tìm…</td></tr>';
+  try{const r=await fetch('/api/mods/search?target='+target+'&q='+encodeURIComponent(val('mdQ-'+target)));const j=await r.json();if(!r.ok)throw new Error(j.error);
+    box.innerHTML=tbl(j.hits.map(h=>{
+      const badge=target==='server'?(h.client==='required'?'<span class="pill p-wait">TLauncher phải cài mod này</span>':'<span class="small mute">máy chơi: '+(SIDE[h.client]||h.client)+'</span>')
+        :(h.server==='required'?'<span class="pill p-wait">server cũng phải có mod này</span>':'<span class="small mute">chỉ cần ở máy chơi</span>');
+      return `<tr><td><b>${esc(h.title)}</b> <span class="mute small">⬇ ${h.downloads.toLocaleString('vi-VN')}</span> ${badge}<div class="small mute">${esc(h.description)}</div></td>
+      <td style="text-align:right;white-space:nowrap">${h.installed?'<span class="pill p-run">Đã cài</span>':`<button class="copy go" onclick="mdInstall('${target}','${esc(h.slug)}',this)">Cài</button>`}</td></tr>`}),'Không tìm thấy mod nào cho bản Minecraft này')
+  }catch(e){box.innerHTML='<tr><td class="mute">'+esc(e.message)+'</td></tr>'}
+}
+async function mdInstall(target,slug,btn){
+  if(btn){btn.disabled=true;btn.textContent='Đang cài…'}
+  try{const j=await api('/api/mods/install',{target,id:slug});toast('Đã cài: '+j.installed.join(', '))}catch(e){alert(e.message)}
+  mdLoad();
+}
+async function mdRemove(target,file,title){if(!confirm('Gỡ mod '+title+'?'))return;try{await api('/api/mods/remove',{target,file});toast('Đã gỡ '+title)}catch(e){alert(e.message)}mdLoad()}
+async function mdEnable(target,file,on){try{await api('/api/mods/enable',{target,file,on})}catch(e){alert(e.message)}mdLoad()}
+async function mdSetType(t){
+  if(!S||S.settings.serverType===t)return;
+  if(['preparing','starting','running','stopping'].includes(S.phase)){alert('Hãy tắt server trước khi đổi loại server.');return}
+  try{await api('/api/settings',Object.assign({},S.settings,{serverType:t,version:''}));versionsLoaded=false;toast('Đã chuyển sang '+(t==='fabric'?'Fabric (mod)':'Paper (plugin)')+' – bấm Mở server')}catch(e){alert(e.message)}
+  await poll();mdLoad();
+}
+async function mdSetHydraulic(on){try{await api('/api/settings',Object.assign({},S.settings,{hydraulic:on}));toast(on?'Đã bật Hydraulic – có hiệu lực ở lần mở server sau':'Đã tắt Hydraulic')}catch(e){alert(e.message)}poll()}
+async function mdInstallFabricClient(){try{const j=await api('/api/mods/install-fabric-client');alert('Đã cài Fabric cho TLauncher: '+j.id+'\n\nMở TLauncher, chọn phiên bản "'+j.id+'" (nếu chưa thấy, bấm làm mới danh sách phiên bản hoặc khởi động lại TLauncher).')}catch(e){alert(e.message)}}
+async function mdInstallLauncher(){try{const j=await api('/api/mods/install-launcher');alert('Đã chép '+j.count+' mod vào:\n'+j.dir)}catch(e){alert(e.message)}}
 
 // ---------------------------------------------------------------- 24/7
 function fmtUp(sec){const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?d+' ngày '+h+' giờ':h?h+' giờ '+m+' phút':m+' phút'}
@@ -367,6 +466,7 @@ let PL=null;
 async function plLoad(){
   try{const r=await fetch('/api/plugins');if(r.status===401){showLogin();return}PL=await r.json()}catch(e){return}
   $('plVer').textContent=PL.gameVersion||'?';
+  $('plFabricNote').classList.toggle('hidden',!(S&&S.settings.serverType==='fabric'));
   $('plRestart').classList.toggle('hidden',!(PL.needRestart&&S&&S.phase==='running'));
   const have={};PL.installed.forEach(p=>{if(p.slug)have[p.slug]=1});
   $('plSuggest').innerHTML=PL.suggested.map(s=>`<div class="addr" style="display:block"><b>${esc(s.title)}</b><div class="small mute">${esc(s.desc)}</div>

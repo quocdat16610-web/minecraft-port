@@ -154,3 +154,52 @@ func TestPingJava(t *testing.T) {
 		t.Error("closed port should fail")
 	}
 }
+
+func TestTickQuery(t *testing.T) {
+	s := New(nil)
+	s.state = Running
+	s.startedAt = time.Now()
+	line := "[10:00:00] [Server thread/INFO]: Target tick rate: 20.0 per second. Average time per tick: 4.0ms (Target: 50.0ms)"
+	if s.inspect(line) {
+		t.Error("tick line should be hidden")
+	}
+	if _, tps := s.Health(); tps != 20 {
+		t.Errorf("tps=%v", tps)
+	}
+	s.inspect("[10:00:00] [Server thread/INFO]: Target tick rate: 20.0 per second. Average time per tick: 100.0ms (Target: 50.0ms)")
+	if _, tps := s.Health(); tps < 9.9 || tps > 10.1 {
+		t.Errorf("tps=%v want 10", tps)
+	}
+}
+
+func TestOfflineUUIDAndWhitelist(t *testing.T) {
+	// giá trị đã đối chiếu với server Paper thật (HocSinh01) và công thức Java (UUID.nameUUIDFromBytes)
+	if got := OfflineUUID("HocSinh01"); got != "d4fad336-4109-3473-8da9-abbfa4a8ae7a" {
+		t.Errorf("HocSinh01 → %s", got)
+	}
+	if OfflineUUID("JavaGuy") == OfflineUUID("javaguy") {
+		t.Error("tên khác chữ hoa phải cho UUID khác nhau")
+	}
+	d := t.TempDir()
+	// entry sai do Minecraft gốc tạo (tên chữ thường)
+	os.WriteFile(filepath.Join(d, "whitelist.json"), []byte(`[{"uuid":"`+OfflineUUID("javaguy")+`","name":"javaguy"},{"uuid":"x","name":"Other"}]`), 0o644)
+	if err := WhitelistEdit(d, "JavaGuy", true); err != nil {
+		t.Fatal(err)
+	}
+	l := ReadNameList(d, "whitelist.json")
+	if len(l) != 2 {
+		t.Fatalf("%+v", l)
+	}
+	for _, e := range l {
+		if e.Name == "JavaGuy" && e.UUID != OfflineUUID("JavaGuy") {
+			t.Errorf("uuid sai: %+v", e)
+		}
+		if e.Name == "javaguy" {
+			t.Error("entry chữ thường phải được thay")
+		}
+	}
+	WhitelistEdit(d, "JavaGuy", false)
+	if l := ReadNameList(d, "whitelist.json"); len(l) != 1 || l[0].Name != "Other" {
+		t.Errorf("sau khi xoá: %+v", l)
+	}
+}

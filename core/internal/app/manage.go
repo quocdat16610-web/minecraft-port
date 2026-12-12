@@ -49,6 +49,27 @@ func (a *App) PlayerAction(action, name string, bedrock bool) error {
 	if strings.Contains(n, " ") {
 		quoted = `"` + n + `"`
 	}
+	// Server Fabric (Minecraft gốc) ở chế độ offline hạ tên về chữ thường khi tra UUID → sai với người chơi TLauncher có chữ hoa.
+	if a.Settings().ServerType == "fabric" && !bedrock && !strings.HasPrefix(n, ".") {
+		switch action {
+		case "whitelist-add", "whitelist-remove":
+			if err := server.WhitelistEdit(a.ServerDir, n, action == "whitelist-add"); err != nil {
+				return err
+			}
+			a.SrvLog.Add("> whitelist reload (" + action + " " + n + ")")
+			return a.srv.Command("whitelist reload")
+		case "op", "deop", "ban", "pardon":
+			online := false
+			for _, p := range a.srv.Players() {
+				if p.Name == n {
+					online = true
+				}
+			}
+			if !online {
+				return fmt.Errorf("trên server Fabric, lệnh này chỉ dùng được khi %s đang online trong game (để lấy đúng tài khoản). Hãy nhờ họ vào server rồi bấm lại", n)
+			}
+		}
+	}
 	var cmd string
 	switch action {
 	case "whitelist-add":

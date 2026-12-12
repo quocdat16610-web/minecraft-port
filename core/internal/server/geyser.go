@@ -14,6 +14,7 @@ type GeyserConfig struct {
 	Motd       string
 	// Địa chỉ gửi cho client NetherNet (vd. địa chỉ tunnel playit hoặc IP công cộng:cổng). Rỗng = tự dò.
 	Advertise []string
+	Fabric    bool // Geyser-Fabric: config nằm ở config/Geyser-Fabric/config.yml
 }
 
 const (
@@ -22,7 +23,12 @@ const (
 	JavaPort    = 25565
 )
 
-func GeyserConfigPath(dir string) string {
+func GeyserConfigPath(dir string) string { return GeyserConfigPathFor(dir, false) }
+
+func GeyserConfigPathFor(dir string, fabric bool) string {
+	if fabric {
+		return filepath.Join(dir, "config", "Geyser-Fabric", "config.yml")
+	}
 	return filepath.Join(dir, "plugins", "Geyser-Spigot", "config.yml")
 }
 
@@ -33,7 +39,7 @@ func yq(s string) string { b, _ := json.Marshal(s); return string(b) }
 //   - bedrock.transport: both     (nhận cả RakNet – APK cũ/"Thêm máy chủ" – lẫn NetherNet)
 //   - bedrock.webrtc-port: 19133  (transport both cần cổng UDP riêng cho NetherNet)
 func PatchGeyserConfig(dir string, c GeyserConfig) bool {
-	p := GeyserConfigPath(dir)
+	p := GeyserConfigPathFor(dir, c.Fabric)
 	b, err := os.ReadFile(p)
 	if err != nil {
 		return false
