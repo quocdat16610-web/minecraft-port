@@ -32,7 +32,8 @@ func AndroidJavaEnv(javaExe, base string) []string {
 
 func (in *Installer) ensureAndroidJava() (string, error) {
 	dir := filepath.Join(in.Base, "runtime", "java25-android")
-	if j := filepath.Join(dir, "bin", "java"); Exists(j) && Exists(filepath.Join(dir, ".ok")) {
+	// Gói đầu tiên (12/2026) thiếu lib/libc++_shared.so – coi như hỏng và tải lại.
+	if j := filepath.Join(dir, "bin", "java"); Exists(j) && Exists(filepath.Join(dir, ".ok")) && Exists(filepath.Join(dir, "lib", "libc++_shared.so")) {
 		return j, nil
 	}
 	url := os.Getenv("CROSSPLAY_JRE_URL")
