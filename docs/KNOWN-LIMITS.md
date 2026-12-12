@@ -1,7 +1,8 @@
 # Giới hạn đã biết
 
 ## Phiên bản
-- **Geyser chỉ hỗ trợ một dải Bedrock mới** (12/2026: Bedrock 26.40–26.70). APK Bedrock cũ hơn sẽ không vào được. App hiển thị dải này sau khi server chạy.
+- **Geyser chỉ hỗ trợ một dải Bedrock mới** (12/2026: Bedrock 26.40–26.70). App hiển thị dải này sau khi server chạy.
+- **Chế độ Bedrock cũ** (Cài đặt): ghim Geyser 2.12.0-b1272 → Bedrock **26.30–26.52**, server bắt buộc Java 26.3. Đã kiểm tra trên server thật. Bản Geyser này không còn nhận bản sửa lỗi, và người chơi Bedrock 26.60+ không vào được. Build 1273 (26/10/2026) là bản đầu tiên bỏ 26.30.
 - App chọn bản Java **mới nhất vừa có Paper STABLE vừa có trong danh sách Geyser hỗ trợ trên Modrinth** (12/2026: 26.3). Bản Paper alpha/beta (vd. 26.4) bị khoá trong danh sách. Bản 26.2 hiện không có trong danh sách Geyser trên Modrinth nên cũng bị khoá.
 - Minecraft 26.x cần **Java 25**, nên app luôn tải JRE Temurin 25 (không phải 21 như yêu cầu ban đầu). JRE 25 chạy được cả các bản 1.20.5+.
 - Hạ phiên bản server: world và thư mục `config` do bản mới hơn tạo sẽ được cất sang `backup-*`, server tạo world mới (Minecraft không mở được world của bản mới hơn).

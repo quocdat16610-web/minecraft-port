@@ -166,6 +166,8 @@ body.android .pc-only{display:none!important}
     <div data-p="settings" class="hidden">
       <div class="grid">
         <div><label class="f">Phiên bản Minecraft Java của server</label><select id="sVersion"></select></div>
+        <div><label class="f">Minecraft PE (Bedrock) của người chơi điện thoại</label>
+          <select id="sBedrock"><option value="">Bản mới nhất (khuyên dùng – tự cập nhật Geyser)</option><option value="26.30">Bản cũ 26.30 – 26.52 (chưa cập nhật được Minecraft PE)</option></select></div>
         <div><label class="f">RAM cho server <span id="ramHint"></span></label>
           <select id="sRam"><option value="1024">1 GB</option><option value="1536">1.5 GB</option><option value="2048">2 GB</option><option value="3072">3 GB</option><option value="4096">4 GB</option><option value="6144">6 GB</option><option value="8192">8 GB</option></select></div>
         <div><label class="f">MOTD / tên server</label><input id="sMotd" maxlength="60"></div>
@@ -259,13 +261,13 @@ async function loadVersions(force){
 }
 function fillSettings(s){
   $('sRam').value=String(s.ramMB);$('sMotd').value=s.motd;$('sLevel').value=s.level;$('sGamemode').value=s.gamemode;$('sDifficulty').value=s.difficulty;
-  $('sView').value=s.viewDistance;$('sMax').value=s.maxPlayers;$('sWlRemote').checked=s.whitelistRemote;$('sWlLan').checked=s.whitelistLan;$('sLogin').checked=s.loginPlugin;
+  $('sView').value=s.viewDistance;$('sMax').value=s.maxPlayers;$('sWlRemote').checked=s.whitelistRemote;$('sWlLan').checked=s.whitelistLan;$('sLogin').checked=s.loginPlugin;$('sBedrock').value=s.bedrockCompat||'';
   $('rOn').checked=s.remoteEnabled;$('rPin').value=s.remotePin;
 }
 function collect(){
   const s=Object.assign({},S.settings);
   Object.assign(s,{version:$('sVersion').value||(versionsLoaded?'':s.version),ramMB:+$('sRam').value,motd:val('sMotd'),level:val('sLevel'),gamemode:$('sGamemode').value,
-    difficulty:$('sDifficulty').value,viewDistance:+$('sView').value,maxPlayers:+$('sMax').value,whitelistRemote:$('sWlRemote').checked,whitelistLan:$('sWlLan').checked,loginPlugin:$('sLogin').checked});
+    difficulty:$('sDifficulty').value,viewDistance:+$('sView').value,maxPlayers:+$('sMax').value,whitelistRemote:$('sWlRemote').checked,whitelistLan:$('sWlLan').checked,loginPlugin:$('sLogin').checked,bedrockCompat:$('sBedrock').value});
   return s;
 }
 function saveSettings(){act('/api/settings',collect(),'Đã lưu cài đặt')}

@@ -24,7 +24,8 @@ Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Mine
 1. Chơi → tab **Máy chủ (Servers)** → **Thêm máy chủ**.
 2. Nhập địa chỉ và cổng như trên màn hình.
 3. ⚠ **Đừng** bấm vào mục "Trò chơi LAN" ở tab Bạn bè.
-4. Minecraft phải **đăng nhập tài khoản Microsoft (Xbox)** và là **bản mới**: app hiện bản Bedrock cần dùng, ví dụ 26.40–26.70.
+4. Minecraft phải **đăng nhập tài khoản Microsoft (Xbox)**. Phiên bản phải nằm trong dải app hiển thị khi server chạy, ví dụ "Bedrock: cần bản 26.40 – 26.70".
+5. **Điện thoại chưa cập nhật được (bản 26.30 – 26.52)?** Vào tab **⚙ Cài đặt** → mục "Minecraft PE (Bedrock) của người chơi điện thoại" → chọn **Bản cũ 26.30 – 26.52** → Lưu → tắt rồi mở lại server. Server sẽ dùng Java 26.3, và người chơi Bedrock 26.60 trở lên sẽ **không** vào được ở chế độ này.
 
 **Máy tính (TLauncher):**
 1. Chọn đúng bản Minecraft như app ghi (ví dụ 26.3). Nhờ ViaVersion, các bản gần đó cũng thường vào được.

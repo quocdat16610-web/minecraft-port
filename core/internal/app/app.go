@@ -37,8 +37,10 @@ type Settings struct {
 	WhitelistLAN    bool   `json:"whitelistLan"`
 	WhitelistRemote bool   `json:"whitelistRemote"`
 	LoginPlugin     bool   `json:"loginPlugin"`
-	RemoteEnabled   bool   `json:"remoteEnabled"`
-	RemotePIN       string `json:"remotePin"`
+	// BedrockCompat: "" = Geyser mới nhất; "26.30" = Geyser 2.12.0-b1272 cho điện thoại chưa cập nhật (Bedrock 26.30–26.52)
+	BedrockCompat string `json:"bedrockCompat"`
+	RemoteEnabled bool   `json:"remoteEnabled"`
+	RemotePIN     string `json:"remotePin"`
 }
 
 func defaults() Settings {
@@ -166,6 +168,9 @@ func (a *App) UpdateSettings(s Settings) error {
 	if !regexp.MustCompile(`^\d{6}$`).MatchString(s.RemotePIN) {
 		return errors.New("mã PIN phải gồm 6 chữ số")
 	}
+	if s.BedrockCompat != "" && s.BedrockCompat != "26.30" {
+		return errors.New("lựa chọn phiên bản Bedrock không hợp lệ")
+	}
 	s.NetMode = a.settings.NetMode // đổi chế độ mạng dùng SetNetMode
 	a.settings = s
 	a.saveSettings()
@@ -257,11 +262,24 @@ func (a *App) prepareAndStart(s Settings) {
 		}
 		info = rec
 	}
+	if s.BedrockCompat == "26.30" && info.Version != setup.GeyserLegacyJava {
+		found = false
+		for _, v := range vs {
+			if v.Version == setup.GeyserLegacyJava {
+				info, found = v, true
+			}
+		}
+		if !found {
+			a.fail(fmt.Errorf("chế độ Bedrock cũ cần server Minecraft %s nhưng không tìm thấy bản Paper này", setup.GeyserLegacyJava))
+			return
+		}
+		a.SrvLog.Addf("[Crossplay] Chế độ Bedrock cũ chỉ chạy với server %s – tự chuyển sang bản này.", setup.GeyserLegacyJava)
+	}
 	if !info.Stable {
 		a.fail(fmt.Errorf("Minecraft %s mới có bản Paper thử nghiệm. Hãy chọn bản có chữ \"khuyên dùng\"", info.Version))
 		return
 	}
-	if !info.Geyser {
+	if !info.Geyser && s.BedrockCompat == "" {
 		a.SrvLog.Addf("[Crossplay] Lưu ý: Geyser chưa ghi là hỗ trợ %s – người chơi Bedrock có thể không vào được.", info.Version)
 	}
 	java, err := in.EnsureJava(info.JavaMajor)
@@ -277,7 +295,12 @@ func (a *App) prepareAndStart(s Settings) {
 	os.MkdirAll(plugins, 0o755)
 	jar, err := in.EnsurePaper(info.Version, a.ServerDir)
 	if err == nil {
-		err = in.EnsureGeyserProject("geyser", "spigot", filepath.Join(plugins, "Geyser-Spigot.jar"))
+		if s.BedrockCompat == "26.30" {
+			a.SrvLog.Addf("[Crossplay] Chế độ Bedrock cũ: dùng Geyser %s-b%s (Bedrock 26.30 – 26.52).", setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
+			err = in.EnsureGeyserBuild("geyser", "spigot", filepath.Join(plugins, "Geyser-Spigot.jar"), setup.GeyserLegacyVersion, setup.GeyserLegacyBuild)
+		} else {
+			err = in.EnsureGeyserProject("geyser", "spigot", filepath.Join(plugins, "Geyser-Spigot.jar"))
+		}
 	}
 	if err == nil {
 		err = in.EnsureGeyserProject("floodgate", "spigot", filepath.Join(plugins, "floodgate-spigot.jar"))

@@ -244,7 +244,20 @@ type geyserBuild struct {
 // EnsureGeyserProject tải/cập nhật geyser|floodgate cho nền tảng (spigot/standalone).
 // Ghi số build vào file .build bên cạnh để chỉ tải lại khi có bản mới.
 func (in *Installer) EnsureGeyserProject(project, platform, dest string) error {
-	base := "https://download.geysermc.org/v2/projects/" + project + "/versions/latest/builds/latest"
+	return in.EnsureGeyserBuild(project, platform, dest, "latest", "latest")
+}
+
+// GeyserLegacy2630: bản Geyser cuối cùng còn hỗ trợ Bedrock 26.30 (đã kiểm tra: "Java: 26.3, Bedrock: 26.30 - 26.52").
+// Build 1273 (26/10/2026) đã bỏ hỗ trợ 26.30.
+const (
+	GeyserLegacyVersion = "2.12.0"
+	GeyserLegacyBuild   = "1272"
+	GeyserLegacyJava    = "26.3"
+)
+
+// EnsureGeyserBuild tải một bản Geyser/Floodgate cụ thể (version/build có thể là "latest").
+func (in *Installer) EnsureGeyserBuild(project, platform, dest, version, build string) error {
+	base := "https://download.geysermc.org/v2/projects/" + project + "/versions/" + version + "/builds/" + build
 	var b geyserBuild
 	if err := GetJSON(base, &b); err != nil {
 		if Exists(dest) {
