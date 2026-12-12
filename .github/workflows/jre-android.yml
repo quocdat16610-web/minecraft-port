@@ -1,0 +1,54 @@
+# Build Java 25 (JRE) cho Android arm64 và đăng lên Release "jre25-android".
+# App Android tải file này khi chạy server trên điện thoại lần đầu.
+# Nguồn: FCL-Team/Android-OpenJDK-Build, nhánh Build_JRE_25 (GPLv2 + Classpath Exception), ghim commit cố định.
+name: JRE 25 cho Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/jre-android.yml"]
+
+permissions:
+  contents: write
+
+env:
+  FCL_REPO: FCL-Team/Android-OpenJDK-Build
+  FCL_REF: e1f447b392150d1e2adeefb86e642c677246cbec # Build_JRE_25, 04/12/2026
+  RELEASE_TAG: jre25-android
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.FCL_REPO }}
+          ref: ${{ env.FCL_REF }}
+          path: fcl
+
+      - name: Build OpenJDK 25 (aarch64-linux-android)
+        working-directory: fcl
+        run: bash ci_build_arch_aarch64.sh
+
+      - name: Prepare asset
+        run: |
+          f=$(ls fcl/jre25-*.tar.xz | head -1)
+          echo "Built: $f"
+          cp "$f" jre25-android-arm64.tar.xz
+          sha256sum jre25-android-arm64.tar.xz | tee jre25-android-arm64.tar.xz.sha256
+          # Kiểm tra nhanh: phải có bin/java và lib/server/libjvm.so
+          tar tJf jre25-android-arm64.tar.xz | grep -E '(^|/)bin/java$'
+          tar tJf jre25-android-arm64.tar.xz | grep -E 'lib/server/libjvm\.so$'
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --title "Java 25 cho Android (arm64)" \
+              --notes "JRE 25 build từ ${FCL_REPO}@${FCL_REF} (GPLv2 + Classpath Exception; mã nguồn: https://github.com/${FCL_REPO}/tree/${FCL_REF}). Crossplay Host tải tự động khi chạy server trên điện thoại." \
+              --prerelease
+          gh release upload "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --clobber \
+            jre25-android-arm64.tar.xz jre25-android-arm64.tar.xz.sha256

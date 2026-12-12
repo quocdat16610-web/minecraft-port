@@ -87,3 +87,19 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 | G7 | Tab World → chọn file zip để khôi phục | Tải lên thành công |
 | G8 | Tắt app rồi mở lại | Tự vào thẳng bảng điều khiển, không hỏi lại PIN |
 | G9 | Tắt Crossplay Host trên PC | App hiện "Không kết nối được máy tính" với nút Thử lại / Chọn máy khác |
+
+## H. App Android v2 – chạy server trên điện thoại (thử nghiệm)
+Điều kiện: Release `jre25-android` đã có file `jre25-android-arm64.tar.xz`. File này do workflow "JRE 25 cho Android" trên GitHub tạo ra (chạy khoảng 1–2 giờ).
+
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| H1 | Màn hình chính → "Chạy server trên máy này" | Hiện số GB RAM và các cảnh báo. Máy dưới 3,5 GB bị chặn |
+| H2 | Bấm Bắt đầu | Hỏi "Không tối ưu pin" → Cho phép. Có thông báo "Crossplay Host đang chạy". Bảng điều khiển mở ra |
+| H3 | Bấm ▶ Mở server | Lần đầu tải Java Android → Paper → plugin. Sau đó trạng thái "Đang chạy" |
+| H4 | Log Server | Có dòng `Started Geyser on UDP port 19132` và "Bedrock: cần bản …". Không có cảnh báo Geyser màu vàng |
+| H5 | Máy tính khác cùng Wi-Fi: TLauncher → server tự hiện trong mục LAN hoặc thêm IP điện thoại | Vào được |
+| H6 | Điện thoại khác: Minecraft PE → Servers → Thêm IP điện thoại + 19132 | Vào được |
+| H7 | Tắt màn hình 10 phút rồi bật lại | Server vẫn chạy, người chơi không bị văng |
+| H8 | Thông báo → "Tắt server" | Log có "Saving chunks", thông báo biến mất |
+| H9 | Mở lại → chạy server lần 2 | Không tải lại Java/Paper, khởi động nhanh hơn |
+| H10 | Nếu H3 lỗi | Chụp tab Log Server (nhất là dòng lỗi đầu tiên khi chạy Java) và gửi lại |

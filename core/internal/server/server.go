@@ -54,6 +54,7 @@ type Options struct {
 	Props      map[string]string
 	GeyserCfg  GeyserConfig
 	ExtraFlags []string
+	Env        []string // biến môi trường thêm (Android: LD_LIBRARY_PATH, TMPDIR…)
 }
 
 type Server struct {
@@ -159,6 +160,9 @@ func (s *Server) Start(o Options) error {
 	args = append(args, "-jar", filepath.Base(o.Jar), "--nogui")
 	cmd := exec.Command(o.Java, args...)
 	cmd.Dir = o.Dir
+	if len(o.Env) > 0 {
+		cmd.Env = append(os.Environ(), o.Env...)
+	}
 	if s.Prepare != nil {
 		s.Prepare(cmd)
 	}

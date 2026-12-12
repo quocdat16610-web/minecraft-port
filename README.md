@@ -30,6 +30,8 @@ core/                    Go (build cho windows/amd64; dự kiến android/arm64)
   web/index.html         giao diện
 docs/                    hướng dẫn, test, giới hạn
 scripts/build-windows.sh đóng gói dist/CrossplayHost-Windows.zip
+android/                 app Android (v1 điều khiển từ xa, v2 server trên điện thoại), build không cần SDK
+.github/workflows/       build.yml (exe + apk mỗi lần push), jre-android.yml (JRE 25 Android → Release)
 ```
 
 ## Build
@@ -56,4 +58,5 @@ cd core && CROSSPLAY_DATA=/tmp/cxh CROSSPLAY_NO_WINDOW=1 go run ./cmd/crossplay
 - [x] Bước 3 – hướng dẫn test
 - [x] Bước 4a – báo cáo khả thi Android: [docs/ANDROID-FEASIBILITY.md](docs/ANDROID-FEASIBILITY.md)
 - [x] Bước 4b – APK v1: điều khiển từ xa ([android/README.md](android/README.md))
-- [ ] APK v2 (host LAN trên điện thoại), v3 (playit trên điện thoại)
+- [x] APK v2: chạy server trên điện thoại (cùng mạng, thử nghiệm) + GitHub Actions build JRE 25 Android và app
+- [ ] APK v3: playit trên điện thoại (build playit cho aarch64-linux-android)

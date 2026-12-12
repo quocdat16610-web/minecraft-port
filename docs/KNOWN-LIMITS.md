@@ -27,4 +27,10 @@
 - Cửa sổ giao diện dùng Edge chế độ app. Không có Edge thì mở bằng trình duyệt mặc định.
 
 ## Android
-- Xem docs/ANDROID-FEASIBILITY.md.
+- v1 (điều khiển từ xa) chỉ dùng được trong cùng Wi-Fi, qua HTTP có mã PIN.
+- v2 (server trên điện thoại):
+  - Thử nghiệm, chỉ hỗ trợ ARM64, chỉ cùng mạng. Chưa có playit.
+  - Cần Release `jre25-android`, được tạo bằng workflow `jre-android.yml`.
+  - Chưa thử trên máy thật.
+- targetSdk 28: Android 14+ cảnh báo "ứng dụng cũ" khi cài và không lên được Google Play. Đây là đánh đổi để chạy được Java mà không cần viết launcher C bằng NDK (ANDROID-FEASIBILITY §8).
+- Xem thêm docs/ANDROID-FEASIBILITY.md.

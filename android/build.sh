@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build APK Crossplay Host (v1 – điều khiển từ xa) không cần Android SDK.
-# Cần: JDK 17+, Python 3 + Pillow, mạng tới Maven Central (lần đầu).
+# Build APK Crossplay Host (v2: điều khiển từ xa + chạy server trên điện thoại) không cần Android SDK.
+# Cần: JDK 17+, Go 1.24+, Python 3 + Pillow, mạng tới Maven Central (lần đầu).
 set -euo pipefail
 cd "$(dirname "$0")"
 T=tools; C=${CACHE:-$HOME/.cache/crossplay-android}; mkdir -p "$C"
@@ -15,7 +15,10 @@ rm -rf build && mkdir -p build/classes build/signer
 javac --release 8 -nowarn -encoding UTF-8 -cp "$C/android-all-9-robolectric-4913185-2.jar" -d build/classes $(find src -name '*.java')
 java -cp "$C/dalvik-dx-16.0.1.jar" com.android.dx.command.Main --dex --output=build/classes.dex build/classes
 python3 $T/make_icon.py build/ic_launcher.png
-python3 $T/mkapk.py build/classes.dex build/ic_launcher.png build/unsigned.apk
+# Lõi Go cho chế độ chạy server trên điện thoại (android/arm64, không cần NDK)
+CORE=build/crossplay-core-arm64
+(cd ../core && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "../android/$CORE" ./cmd/crossplay)
+python3 $T/mkapk.py build/classes.dex build/ic_launcher.png build/unsigned.apk "$CORE"
 
 KS=${KEYSTORE:-crossplay-release.p12}
 PW=${KEYSTORE_PASS:-crossplay}

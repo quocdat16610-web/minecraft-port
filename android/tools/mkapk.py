@@ -11,8 +11,8 @@ import sys
 import zipfile
 
 PACKAGE = "vn.crossplayhost.app"
-VERSION_CODE = 1
-VERSION_NAME = "1.0"
+VERSION_CODE = 2
+VERSION_NAME = "2.0"
 MIN_SDK = 24
 TARGET_SDK = 28
 LABEL = "Crossplay Host"
@@ -81,6 +81,10 @@ def manifest_tree():
         perm("android.permission.ACCESS_WIFI_STATE"),
         perm("android.permission.CHANGE_WIFI_MULTICAST_STATE"),
         El("uses-permission", [a("name", T_STRING, "android.permission.WRITE_EXTERNAL_STORAGE"), a("maxSdkVersion", T_INT_DEC, 28)]),
+        perm("android.permission.FOREGROUND_SERVICE"),
+        perm("android.permission.WAKE_LOCK"),
+        perm("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"),
+        perm("android.permission.POST_NOTIFICATIONS"),
         El("application", [
             a("theme", T_REF, THEME_NOACTIONBAR),
             a("label", T_STRING, LABEL),
@@ -99,6 +103,8 @@ def manifest_tree():
                     El("category", [a("name", T_STRING, "android.intent.category.LAUNCHER")]),
                 ]),
             ]),
+            # Chạy lõi Crossplay (server) nền, có thông báo thường trực
+            El("service", [a("name", T_STRING, PACKAGE + ".HostService"), a("exported", T_BOOL, False)]),
         ]),
     ])
 
@@ -199,6 +205,7 @@ def encode_arsc():
 
 def main():
     dex, icon, out = sys.argv[1:4]
+    core = sys.argv[4] if len(sys.argv) > 4 else None
     with zipfile.ZipFile(out, "w") as z:
         def put(name, data, compress=True):
             zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
@@ -208,6 +215,10 @@ def main():
         put("resources.arsc", encode_arsc(), compress=False)
         put("classes.dex", open(dex, "rb").read())
         put(ICON_PATH, open(icon, "rb").read(), compress=False)
+        if core:
+            # Lõi Go (android/arm64). Để trong assets (không phải lib/) để APK vẫn cài được trên máy 32-bit
+            # cho chế độ điều khiển từ xa; app chép ra thư mục riêng rồi chạy (targetSdk 28 cho phép).
+            put("assets/core/crossplay-core-arm64", open(core, "rb").read())
     print("wrote", out)
 
 

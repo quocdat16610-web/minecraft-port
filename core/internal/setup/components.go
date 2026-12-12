@@ -372,6 +372,9 @@ func (in *Installer) EnsureJava(major int) (string, error) {
 	if major < 25 {
 		major = 25 // một JRE chạy được mọi bản 1.20.5+
 	}
+	if runtime.GOOS == "android" {
+		return in.ensureAndroidJava()
+	}
 	dir := filepath.Join(in.Base, "runtime", fmt.Sprintf("java%d", major))
 	if j := FindJava(dir); j != "" {
 		return j, nil
@@ -424,14 +427,20 @@ func playitAsset() string {
 		return "playitd-windows-x86.exe"
 	case "linux/amd64":
 		return "playit-linux-amd64"
-	case "linux/arm64", "android/arm64":
+	case "linux/arm64":
 		return "playit-linux-aarch64"
 	}
 	return ""
 }
 
+// ErrPlayitAndroid: bản playit chính thức (musl tĩnh) cần /etc/resolv.conf – Android không có.
+var ErrPlayitAndroid = errors.New("playit.gg chưa chạy được trên điện thoại (bản chính thức không phân giải được tên miền trên Android) – sẽ có ở bản sau. Hãy dùng chế độ Cùng mạng hoặc Mở port")
+
 // EnsurePlayit tải daemon playit (playitd) bản chính thức trên GitHub, cập nhật mỗi tuần.
 func (in *Installer) EnsurePlayit() (string, error) {
+	if runtime.GOOS == "android" {
+		return "", ErrPlayitAndroid
+	}
 	asset := playitAsset()
 	if asset == "" {
 		return "", fmt.Errorf("playit chưa hỗ trợ %s/%s", runtime.GOOS, runtime.GOARCH)

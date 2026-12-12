@@ -2,6 +2,12 @@ package vn.crossplayhost.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -72,7 +78,9 @@ public class MainActivity extends Activity {
     }
 
     FrameLayout root;
+    View homeView;
     View connectView;
+    boolean hostMode;
     WebView web;
     View errorView;
     LinearLayout results;
@@ -155,24 +163,206 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         setContentView(root);
+        homeView = buildHomeView();
+        root.addView(homeView);
         connectView = buildConnectView();
+        connectView.setVisibility(View.GONE);
         root.addView(connectView);
 
         String last = prefs().getString("last", "");
-        if (!last.isEmpty() && state == null) {
+        if (HostService.running) {
+            openHostPanel();
+        } else if (!last.isEmpty() && "remote".equals(prefs().getString("mode", "")) && state == null) {
             openPanel(last);
         } else {
-            scan();
+            showHome();
         }
     }
 
     @Override
-    public void onBackPressed() {
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (HostService.running && web == null) openHostPanel();
+    }
+
+    // ---------------------------------------------------------------- màn hình chính
+
+    View buildHomeView() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(24), dp(16), dp(24));
+        scroll.addView(col);
+        col.addView(text("Crossplay Host", 28, TEXT, true));
+        TextView sub = text("Minecraft Java (TLauncher) và Bedrock (điện thoại) chơi chung một world.", 14, MUTE, false);
+        sub.setLayoutParams(top(2));
+        col.addView(sub);
+
+        LinearLayout a = card();
+        ((LinearLayout.LayoutParams) a.getLayoutParams()).topMargin = dp(18);
+        a.addView(text("🖥  Điều khiển server trên máy tính", 18, TEXT, true));
+        TextView ad = text("Máy tính chạy Crossplay Host (khuyên dùng – mạnh, ổn định). Điện thoại dùng để bật/tắt server, xem log, thêm bạn vào whitelist.", 13.5f, MUTE, false);
+        ad.setLayoutParams(top(4));
+        a.addView(ad);
+        Button ab = button("Chọn máy tính", BLUE);
+        ab.setLayoutParams(top(10));
+        ab.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showConnect(); }
+        });
+        a.addView(ab);
+        col.addView(a);
+
+        LinearLayout b = card();
+        b.addView(text("📱  Chạy server trên điện thoại này", 18, TEXT, true));
+        TextView bd = text("Thử nghiệm. Không cần máy tính: điện thoại làm server cho bạn bè cùng Wi-Fi. Cần máy mạnh (khuyên ≥ 6 GB RAM), nên cắm sạc. Lần đầu tải khoảng 250 MB.", 13.5f, MUTE, false);
+        bd.setLayoutParams(top(4));
+        b.addView(bd);
+        Button bb = button("Chạy server trên máy này", GREEN);
+        bb.setLayoutParams(top(10));
+        bb.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { confirmHost(); }
+        });
+        b.addView(bb);
+        col.addView(b);
+
+        if (!HostService.lastError.isEmpty()) {
+            TextView e = text("Lần trước: " + HostService.lastError, 13, 0xffff9a9a, false);
+            e.setLayoutParams(top(6));
+            col.addView(e);
+        }
+        return scroll;
+    }
+
+    void showHome() {
+        closeWeb();
+        connectView.setVisibility(View.GONE);
+        root.removeView(homeView);
+        homeView = buildHomeView();
+        root.addView(homeView, 0);
+        homeView.setVisibility(View.VISIBLE);
+    }
+
+    void closeWeb() {
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
         if (errorView != null) {
-            showConnect();
-        } else if (web != null) {
-            if (web.canGoBack()) web.goBack();
-            else showConnect();
+            root.removeView(errorView);
+            errorView = null;
+        }
+        hostMode = false;
+    }
+
+    long totalRamMB() {
+        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
+        return mi.totalMem / (1024 * 1024);
+    }
+
+    boolean isArm64() {
+        for (String abi : Build.SUPPORTED_64_BIT_ABIS) if ("arm64-v8a".equals(abi)) return true;
+        return false;
+    }
+
+    void confirmHost() {
+        if (HostService.running) {
+            openHostPanel();
+            return;
+        }
+        if (!isArm64()) {
+            new AlertDialog.Builder(this).setTitle("Máy không hỗ trợ")
+                    .setMessage("Chạy server cần điện thoại 64-bit (ARM64). Máy này chỉ dùng được chế độ điều khiển máy tính.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        long ram = totalRamMB();
+        String msg = "Máy có khoảng " + (ram / 1024.0 > 0 ? String.format(java.util.Locale.US, "%.1f", ram / 1024.0) : "?") + " GB RAM.\n\n"
+                + "• Server dùng khoảng 1,5–2 GB RAM, máy sẽ nóng và tốn pin – hãy cắm sạc.\n"
+                + "• Lần đầu tải ~250 MB (Java, Paper, Geyser). Cần Wi-Fi có Internet.\n"
+                + "• Bạn bè cùng Wi-Fi vào được. Chơi khác mạng trên điện thoại chưa hỗ trợ playit.\n"
+                + "• Vừa làm server vừa chơi Minecraft trên cùng máy chỉ nên với máy ≥ 8 GB RAM.";
+        if (ram > 0 && ram < 3500) {
+            new AlertDialog.Builder(this).setTitle("RAM quá ít")
+                    .setMessage(msg + "\n\nMáy dưới 4 GB RAM gần như chắc chắn bị hệ điều hành tắt server. Hãy dùng máy tính làm server.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle(ram < 6000 ? "⚠ Máy hơi yếu – vẫn thử?" : "Chạy server trên điện thoại?")
+                .setMessage(msg)
+                .setPositiveButton("Bắt đầu", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { startHost(); }
+                })
+                .setNegativeButton("Huỷ", null).show();
+    }
+
+    @SuppressLint("BatteryLife")
+    void startHost() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+                toast("Hãy cho phép \"Không tối ưu pin\" để server không bị tắt khi tắt màn hình.");
+            }
+        } catch (Exception ignored) {
+        }
+        prefs().edit().putString("mode", "host").apply();
+        startForegroundService(new Intent(this, HostService.class).setAction(HostService.ACTION_START));
+        showWaiting();
+    }
+
+    void showWaiting() {
+        homeView.setVisibility(View.GONE);
+        connectView.setVisibility(View.GONE);
+        final LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(20), dp(80), dp(20), dp(20));
+        col.addView(text("Đang khởi động Crossplay Host…", 20, TEXT, true));
+        col.addView(text("Bảng điều khiển sẽ mở trong giây lát. Sau đó bấm \"▶ Mở server\".", 14, MUTE, false));
+        errorView = col;
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        new Thread(new Runnable() {
+            public void run() {
+                long end = System.currentTimeMillis() + 25000;
+                boolean ok = false;
+                while (System.currentTimeMillis() < end && HostService.running) {
+                    try {
+                        if (HostService.http("GET", "/api/ping").contains("crossplay-host")) { ok = true; break; }
+                    } catch (Exception ignored) {
+                    }
+                    try { Thread.sleep(500); } catch (InterruptedException ignored) { }
+                }
+                final boolean fok = ok;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (fok) openHostPanel();
+                        else {
+                            showHome();
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Không khởi động được")
+                                    .setMessage(HostService.lastError.isEmpty() ? "Lõi Crossplay không phản hồi." : HostService.lastError)
+                                    .setPositiveButton("OK", null).show();
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    void openHostPanel() {
+        openPanel(HostService.BASE);
+        hostMode = true;
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+        } else if (hostMode) {
+            moveTaskToBack(true); // server vẫn chạy nền
+        } else if (web != null || errorView != null || connectView.getVisibility() == View.VISIBLE) {
+            showHome();
         } else {
             super.onBackPressed();
         }
@@ -275,15 +465,8 @@ public class MainActivity extends Activity {
     }
 
     void showConnect() {
-        if (web != null) {
-            root.removeView(web);
-            web.destroy();
-            web = null;
-        }
-        if (errorView != null) {
-            root.removeView(errorView);
-            errorView = null;
-        }
+        closeWeb();
+        homeView.setVisibility(View.GONE);
         connectView.setVisibility(View.VISIBLE);
         if (found.isEmpty()) scan();
     }
@@ -302,8 +485,25 @@ public class MainActivity extends Activity {
         public void switchPC() {
             runOnUiThread(new Runnable() {
                 public void run() {
-                    prefs().edit().remove("last").apply();
-                    showConnect();
+                    if (!hostMode) prefs().edit().remove("last").apply();
+                    showHome();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isHost() {
+            return hostMode;
+        }
+
+        @JavascriptInterface
+        public void stopHost() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    startService(new Intent(MainActivity.this, HostService.class).setAction(HostService.ACTION_STOP));
+                    prefs().edit().putString("mode", "").apply();
+                    toast("Đang lưu world và tắt server…");
+                    showHome();
                 }
             });
         }
@@ -313,6 +513,7 @@ public class MainActivity extends Activity {
     void openPanel(final String url) {
         currentUrl = url;
         connectView.setVisibility(View.GONE);
+        homeView.setVisibility(View.GONE);
         if (errorView != null) {
             root.removeView(errorView);
             errorView = null;
@@ -343,7 +544,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView v, String u) {
-                prefs().edit().putString("last", url).apply();
+                if (!url.equals(HostService.BASE)) prefs().edit().putString("last", url).putString("mode", "remote").apply();
                 CookieManager.getInstance().flush();
             }
 
@@ -408,8 +609,8 @@ public class MainActivity extends Activity {
         other.setLayoutParams(top(10));
         other.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                prefs().edit().remove("last").apply();
-                showConnect();
+                if (!url.equals(HostService.BASE)) prefs().edit().remove("last").apply();
+                showHome();
             }
         });
         col.addView(other);

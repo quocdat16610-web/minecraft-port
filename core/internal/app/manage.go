@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -259,6 +260,7 @@ func (a *App) Status(srvSince, netSince int) map[string]any {
 		"netLog":      a.NetLog.Since(netSince),
 		"dataDir":     a.Base,
 		"systemRAM":   ram,
+		"platform":    runtime.GOOS,
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,15 @@ type Settings struct {
 }
 
 func defaults() Settings {
+	if runtime.GOOS == "android" {
+		// Điện thoại: RAM và tầm nhìn thấp để không bị hệ điều hành giết, máy đỡ nóng.
+		ram := 1024
+		if totalRAMMB() >= 6000 {
+			ram = 1536
+		}
+		return Settings{RAMMB: ram, Motd: "Server dien thoai", Level: "world", Gamemode: "survival", Difficulty: "easy",
+			ViewDistance: 5, MaxPlayers: 5, NetMode: "lan", WhitelistRemote: true, RemotePIN: randomPIN()}
+	}
 	return Settings{RAMMB: 2048, Motd: "Server cua toi", Level: "world", Gamemode: "survival", Difficulty: "easy",
 		ViewDistance: 8, MaxPlayers: 10, NetMode: "lan", WhitelistRemote: true, RemotePIN: randomPIN()}
 }
@@ -323,8 +333,13 @@ func (a *App) prepareAndStart(s Settings) {
 	a.javaExe, a.activeVer = java, info.Version
 	a.phase, a.detail, a.pct = "starting", "Server đang khởi động (lần đầu mất 1–2 phút)…", -1
 	a.mu.Unlock()
-	err = a.srv.Start(server.Options{Dir: a.ServerDir, Java: java, Jar: jar, RAMMB: s.RAMMB, Props: props,
-		GeyserCfg: server.GeyserConfig{ServerName: s.Motd, Motd: s.Motd}})
+	opts := server.Options{Dir: a.ServerDir, Java: java, Jar: jar, RAMMB: s.RAMMB, Props: props,
+		GeyserCfg: server.GeyserConfig{ServerName: s.Motd, Motd: s.Motd}}
+	if runtime.GOOS == "android" {
+		opts.Env = setup.AndroidJavaEnv(java, a.Base)
+		opts.ExtraFlags = []string{"-Djava.io.tmpdir=" + filepath.Join(a.Base, "tmp")}
+	}
+	err = a.srv.Start(opts)
 	if err != nil {
 		a.fail(err)
 		return

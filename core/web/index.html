@@ -52,6 +52,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
 .copy{padding:3px 9px;font-size:12px}
 .hidden{display:none!important}
 #login{max-width:360px;margin:12vh auto}
+body.android .pc-only{display:none!important}
 </style>
 </head>
 <body>
@@ -70,7 +71,8 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
         <div class="row small" style="margin-top:4px"><span id="pill" class="pill p-idle">…</span><span id="detail" class="mute"></span></div>
       </div>
       <div class="row">
-        <button id="bSwitch" class="hidden" onclick="CrossplayApp.switchPC()" title="Chọn máy tính khác">⇄ Đổi máy</button>
+        <button id="bSwitch" class="hidden" onclick="CrossplayApp.switchPC()" title="Về màn hình chính">⇄ Đổi máy</button>
+        <button id="bQuit" class="hidden" onclick="if(confirm('Tắt server (lưu world) và thoát chế độ chạy trên điện thoại?'))CrossplayApp.stopHost()">⏻ Tắt hẳn</button>
         <button id="bStart" class="btn-big go" onclick="act('/api/start')">▶ Mở server</button>
         <button id="bStop" class="btn-big stop hidden" onclick="stopSrv()">■ Tắt server</button>
       </div>
@@ -152,7 +154,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
         </div>
         <div>
           <label class="f">Sao lưu</label>
-          <div class="row"><button class="go" onclick="backup()">💾 Sao lưu ngay</button><button onclick="openFolder('backups')">📁 Mở thư mục</button></div>
+          <div class="row"><button class="go" onclick="backup()">💾 Sao lưu ngay</button><button class="pc-only" onclick="openFolder('backups')">📁 Mở thư mục</button></div>
           <label class="f" style="margin-top:10px">Khôi phục từ file .zip của bạn</label>
           <input type="file" id="upZip" accept=".zip" onchange="upload()">
         </div>
@@ -189,7 +191,7 @@ ol{margin:6px 0;padding-left:22px}li{margin:3px 0}
     </div>
   </div>
 
-  <div class="row small mute" style="justify-content:center;gap:14px;margin-bottom:20px" id="footer">
+  <div class="row small mute pc-only" style="justify-content:center;gap:14px;margin-bottom:20px" id="footer">
     <button onclick="firewall()">🛡 Mở tường lửa Windows</button>
     <button onclick="openFolder('server')">📁 Thư mục server</button>
     <span id="dataDir"></span>
@@ -288,6 +290,7 @@ function netPanel(){
       ${others.length?'<br><span class="mute">IP khác: '+others.map(i=>esc(i.ip)+' ('+esc(i.iface)+(i.virtual?', ảo':'')+')').join(', ')+'</span>':''}</div>`;
   }
   if(m==='playit'){
+    if(S.platform==='android') return `<div class="alert a-warn small">playit.gg chưa chạy được trên điện thoại (bản chính thức không phân giải được tên miền trên Android). Hãy dùng <b>Cùng mạng</b>, hoặc <b>Mở port</b> nếu Wi-Fi nhà có UPnP.</div>`;
     let h=`<div class="row small"><b>playit.gg:</b> <span class="pill ${p.state==='online'?'p-run':(p.state==='error'?'p-err':'p-wait')}">${esc({off:'Chưa bật (bật khi mở server)','need-claim':'Cần liên kết',claiming:'Đang liên kết',starting:'Đang kết nối',online:'Đã kết nối',error:'Lỗi'}[p.state]||p.state)}</span> <span class="mute">${esc(p.message||'')}</span></div>`;
     if(p.claimUrl) h+=`<div class="alert a-info">Lần đầu dùng playit: <button class="go" onclick="openUrl('${esc(p.claimUrl)}')">Mở trang liên kết playit.gg</button> rồi đăng nhập/tạo tài khoản miễn phí và bấm <b>Approve</b>.<br><span class="small mute">${esc(p.claimUrl)}</span></div>`;
     if(p.state==='off') h+=`<div style="margin-top:8px"><button onclick="act('/api/playit/link')">Liên kết playit ngay (không cần mở server)</button></div>`;
@@ -336,6 +339,7 @@ async function poll(){
   S=j;$('main').classList.remove('hidden');
   if(!filled){filled=true;fillSettings(j.settings);$('ver').textContent='v'+j.version;$('dataDir').textContent='Dữ liệu: '+j.dataDir;
     if(window.CrossplayApp)$('bSwitch').classList.remove('hidden');
+    if(j.platform==='android'){document.body.classList.add('android');$('bSwitch').textContent='⌂ Màn hình chính';if(window.CrossplayApp&&CrossplayApp.stopHost)$('bQuit').classList.remove('hidden');}
     if(!j.local){$('footer').classList.add('hidden');$('rPinRow').classList.add('hidden');$('rOn').disabled=true}}
   const busy=['preparing','starting','running','stopping'].includes(j.phase);
   const P={idle:['p-idle','Chưa mở'],preparing:['p-wait','Đang chuẩn bị'],starting:['p-wait','Đang khởi động'],running:['p-run','Đang chạy'],stopping:['p-wait','Đang tắt server'],error:['p-err','Lỗi']}[j.phase]||['p-idle',j.phase];
