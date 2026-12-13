@@ -213,3 +213,24 @@ func TestHideVanillaNoise(t *testing.T) {
 		t.Error("dòng thường phải giữ lại")
 	}
 }
+
+func TestDiagnose(t *testing.T) {
+	cases := map[string]string{
+		"Unsupported Java detected (25.0.6-internal). You are running an unsupported, non official, version.": "internal",
+		"java.lang.UnsupportedClassVersionError: x has been compiled":                                         "quá cũ",
+		"Failed to bind to port 25565: Address already in use":                                                "25565",
+		"Error occurred during initialization of VM\nCould not reserve enough space for object heap":          "RAM",
+		"Cannot run server in a directory with ! or + in the pathname.":                                       "dấu !",
+		"net.fabricmc.loader.impl.discovery.ModResolutionException: Mod resolution failed":                    "mod",
+		"[ERROR] Error loading plugin 'X'":                                                                    "plugin",
+	}
+	for line, want := range cases {
+		got := Diagnose([]string{"noise", line})
+		if got == "" || !strings.Contains(strings.ToLower(got), strings.ToLower(want)) {
+			t.Errorf("%q → %q (cần chứa %q)", line, got, want)
+		}
+	}
+	if Diagnose([]string{"hoàn toàn bình thường"}) != "" {
+		t.Error("không được chẩn đoán bừa")
+	}
+}

@@ -46,6 +46,10 @@
 - Chỉ nhận khoá khi playit.gg xác nhận được (cần Internet). Hai chương trình dùng chung một khoá sẽ tranh nhau kết nối; phải tắt cái còn lại.
 - Tunnel cũ có địa chỉ trỏ vào cổng khác 25565/19132 thì app chỉ cảnh báo, chưa tự sửa được trên playit.gg.
 
+## Java trên điện thoại (Android)
+- JRE 25 cho Android do dự án tự build nên `java.version` là `25.0.6-internal`. Paper kiểm tra chuỗi này và **từ chối khởi động** nếu chứa dấu `-` ("Unsupported Java detected… non official"). App truyền `-DPaper.IgnoreJavaVersion=true` (cờ do chính Paper cung cấp, đọc từ mã Paper 26.3) khi chạy trên Android. Chưa thử trên điện thoại thật; bản Java này là bản không phải GA nên có thể còn lỗi khác.
+- Server tắt ngay khi vừa mở (dưới 30 giây) 2 lần liên tiếp thì app **dừng tự khởi động lại** và hiện nguyên nhân nếu nhận ra (Java không được chấp nhận, thiếu RAM, cổng bận, mod/plugin lỗi, thư mục có dấu `!`/`+`…).
+
 ## Nhật ký server
 - Dòng `Player … standing on air - force-sending blocks below` do **Minecraft gốc** ghi (hàm `forceSendPlayerSupportBlocks`, mỗi 10 giây với người chơi đang bay hoặc lơ lửng). Chỉ là thông tin, không phải lỗi; Crossplay Host ẩn dòng này khỏi nhật ký. Nếu thấy nó lặp lại khi người chơi đứng trên mặt đất kèm dòng `Can't keep up!`, server đang lag: giảm tầm nhìn hoặc tăng RAM.
 - Bấm **Khởi động lại** nhiều lần liên tiếp chỉ có lần đầu được xử lý, các lần trùng bị bỏ qua (có ghi trong log). Lệnh **Mở server** khi server đang tắt dở sẽ bị từ chối; hãy đợi trạng thái về "Chưa mở".

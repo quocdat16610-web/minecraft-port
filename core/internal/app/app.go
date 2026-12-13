@@ -396,7 +396,9 @@ func (a *App) prepareAndStart(s Settings) {
 		GeyserCfg: server.GeyserConfig{ServerName: s.Motd, Motd: s.Motd, Fabric: s.ServerType == "fabric"}}
 	if runtime.GOOS == "android" {
 		opts.Env = setup.AndroidJavaEnv(java, a.Base)
-		opts.ExtraFlags = []string{"-Djava.io.tmpdir=" + filepath.Join(a.Base, "tmp")}
+		opts.ExtraFlags = []string{"-Djava.io.tmpdir=" + filepath.Join(a.Base, "tmp"),
+			// JRE Android tự build có java.version dạng "25.0.6-internal"; Paper từ chối bản không phải GA trừ khi có cờ này
+			"-DPaper.IgnoreJavaVersion=true"}
 	}
 	for i := 0; i < 60 && a.srv.State() != server.Stopped; i++ { // tiến trình cũ có thể đang tắt nốt
 		time.Sleep(500 * time.Millisecond)

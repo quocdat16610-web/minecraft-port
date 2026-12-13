@@ -16,7 +16,9 @@ import (
 // Chạy 24/7: tự khởi động lại khi server sập/treo, sao lưu và khởi động lại theo lịch, chống máy ngủ.
 
 const (
-	maxCrashes     = 5                // quá số lần sập trong crashWindow thì dừng thử lại
+	maxCrashes     = 5 // quá số lần sập trong crashWindow thì dừng thử lại
+	fastCrashLimit = 2 // server tắt ngay lúc khởi động (<30 giây) quá số lần liên tiếp này thì không thử lại nữa
+	fastCrashTime  = 30 * time.Second
 	crashWindow    = 15 * time.Minute // cửa sổ đếm số lần sập
 	hangPings      = 6                // số lần ping status hỏng liên tiếp (mỗi 30 giây) thì coi là treo
 	warmup         = 3 * time.Minute  // không kiểm tra treo trong 3 phút đầu (đang tải thế giới)
@@ -36,6 +38,7 @@ type always struct {
 	pingFails      int
 	awake          bool
 	gen            int // tăng khi người dùng bấm Tắt: huỷ lần tự khởi động lại đang chờ
+	fast           int // số lần liên tiếp server tắt ngay lúc khởi động
 }
 
 // AutoStats: thông tin hiển thị ở tab 24/7.
@@ -92,11 +95,25 @@ func (a *App) handleCrash(reason string) bool {
 	al.crashes = append(keep, now)
 	n := len(al.crashes)
 	give := n > maxCrashes
+	// Tắt ngay khi vừa mở (thường là lỗi cấu hình, thử lại cũng vô ích): chỉ thử thêm một lần
+	if lr := a.srv.LastRun(); lr > 0 && lr < fastCrashTime {
+		al.fast++
+	} else {
+		al.fast = 0
+	}
+	fastGive := al.fast >= fastCrashLimit
 	if give {
 		al.gaveUp = true
 	}
 	al.mu.Unlock()
 	if !s.AutoRestart {
+		return false
+	}
+	if fastGive {
+		al.mu.Lock()
+		al.gaveUp = true
+		al.mu.Unlock()
+		a.SrvLog.Addf("[Crossplay] Server tắt ngay khi vừa mở %d lần liên tiếp – dừng tự khởi động lại (thử lại cũng sẽ lỗi y như vậy). %s", fastCrashLimit, reason)
 		return false
 	}
 	if give {
@@ -143,6 +160,7 @@ func (a *App) CancelAutoRestart() {
 // resetCrashGiveUp: người dùng bấm Mở server thủ công thì cho phép tự khởi động lại trở lại.
 func (a *App) resetCrashGiveUp() {
 	a.al.mu.Lock()
+	a.al.fast = 0
 	a.al.gaveUp = false
 	a.al.crashes = nil
 	a.al.mu.Unlock()

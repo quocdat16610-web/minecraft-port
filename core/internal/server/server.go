@@ -73,8 +73,10 @@ type Server struct {
 	geyser     GeyserInfo
 	opts       Options
 	reloadSent bool
-	startedAt  time.Time // lúc tiến trình Java bắt đầu chạy
-	tps        float64   // TPS 1 phút gần nhất (0 = chưa biết)
+	startedAt  time.Time     // lúc tiến trình Java bắt đầu chạy
+	lastRun    time.Duration // thời gian chạy của lần chạy gần nhất (đã kết thúc)
+	tail       []string      // các dòng nhật ký cuối, dùng để chẩn đoán khi server tắt bất ngờ
+	tps        float64       // TPS 1 phút gần nhất (0 = chưa biết)
 	tpsAt      time.Time
 
 	// OnReady được gọi (trong goroutine riêng) khi server báo "Done".
@@ -188,6 +190,12 @@ func (s *Server) Start(o Options) error {
 		sc.Buffer(make([]byte, 64<<10), 1<<20)
 		for sc.Scan() {
 			line := sc.Text()
+			s.mu.Lock()
+			s.tail = append(s.tail, line)
+			if len(s.tail) > 60 {
+				s.tail = s.tail[len(s.tail)-40:]
+			}
+			s.mu.Unlock()
 			if s.inspect(line) {
 				s.Log.Add(line)
 			}
@@ -198,13 +206,19 @@ func (s *Server) Start(o Options) error {
 		pw.Close()
 		s.mu.Lock()
 		unexpected := !s.stopReq
+		s.lastRun = time.Since(s.startedAt)
 		if unexpected {
 			msg := "server đã tắt bất ngờ"
 			if err != nil {
 				msg += " (" + err.Error() + ")"
 			}
-			s.exitErr = msg + ". Xem nhật ký Server để biết lý do."
+			if d := Diagnose(s.tail); d != "" {
+				s.exitErr = msg + ". " + d
+			} else {
+				s.exitErr = msg + ". Xem nhật ký Server để biết lý do."
+			}
 		}
+		s.tail = nil
 		s.state = Stopped
 		s.cmd, s.stdin = nil, nil
 		s.players = map[string]Player{}
@@ -388,6 +402,13 @@ func (s *Server) Health() (uptime time.Duration, tps float64) {
 		tps = s.tps
 	}
 	return time.Since(s.startedAt), tps
+}
+
+// LastRun: thời gian chạy của lần chạy vừa kết thúc.
+func (s *Server) LastRun() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastRun
 }
 
 // Kill buộc dừng ngay (không lưu world) – chỉ dùng khi server treo. OnExit sẽ báo "bất ngờ" để bộ giám sát khởi động lại.

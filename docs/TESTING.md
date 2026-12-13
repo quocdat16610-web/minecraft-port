@@ -165,3 +165,9 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 | N1 | Khi server đang chạy, bấm ↻ Khởi động lại 3 lần liên tiếp | Server khởi động lại **một** lần, không có dòng `LỖI`, chỉ 1 tiến trình java.exe. Log ghi "bỏ qua yêu cầu trùng" |
 | N2 | Bấm ■ Tắt server rồi ngay lập tức ▶ Mở server | Lệnh Mở bị từ chối cho tới khi server tắt hẳn; trạng thái không bao giờ báo "Lỗi" khi server vẫn chạy |
 | N3 | Bấm Khởi động lại và Mở server cùng lúc | Kết quả cuối là "Đang chạy", đúng một tiến trình |
+
+## H2. Điện thoại – lỗi hay gặp
+| # | Tình huống | Kết quả mong đợi |
+|---|---|---|
+| H11 | Chạy server trên điện thoại bằng APK mới | Không còn lỗi "Unsupported Java detected (25.0.6-internal)"; log có `Done (` |
+| H12 | Server tắt ngay khi mở (vd. đặt RAM quá lớn) | Thử lại 1 lần rồi dừng, thông báo lỗi nêu nguyên nhân bằng tiếng Việt, không lặp 5–7 lần |
