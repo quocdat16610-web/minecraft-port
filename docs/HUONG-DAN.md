@@ -72,6 +72,7 @@ Có **hai nơi** để cài mod, và bạn chọn cái nào cũng được:
 1. Tab 🧱 Mod → chọn **Fabric – dùng Mod** (cần tắt server trước) → bấm Mở server.
 2. Mục **Mod cài trên server** → cài mod → **↻ Khởi động lại server**.
 3. Mod nào ghi **"TLauncher phải cài mod này"** thì app **tự thêm vào gói máy chơi**. Người chơi PC làm như ở mục ① (hoặc nhận file zip).
+- **Mod nào dùng được cho CẢ PC lẫn điện thoại?** Chỉ các mod **chạy hoàn toàn phía server** (khi tìm kiếm có chữ "máy chơi: không dùng" hoặc "tuỳ chọn", **không** có nhãn vàng "TLauncher phải cài mod này"). Nhóm này người chơi không phải cài gì. Đã thử với Minecraft 26.3: **Right Click Harvest** (thu hoạch bằng chuột phải), **Terralith** (biome mới cho thế giới mới), **Lithium** (giảm lag). Thường gặp thêm: mod tối ưu, quản lý server, datapack công trình/cấu trúc, WorldEdit.
 - **Điện thoại (Bedrock) không chạy được mod Java.** Mod chỉ chạy phía server (tối ưu, quản lý…) thì không ảnh hưởng gì. Mod thêm khối/vật phẩm mới thì điện thoại sẽ không thấy đúng, trừ khi bật **Hydraulic** (thử nghiệm: mod đơn giản có thể hiện được, mod phức tạp thường lỗi).
 - Server Fabric **không chạy plugin** (tab 🧩). World dùng chung với Paper, đổi qua lại được.
 - Whitelist/OP trên Fabric: người chơi Java có chữ **hoa** trong tên được app xử lý riêng cho đúng. Riêng **OP / Cấm** chỉ dùng được khi người đó đang **online**.

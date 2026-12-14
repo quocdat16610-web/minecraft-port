@@ -54,6 +54,11 @@
 - Dòng `Player … standing on air - force-sending blocks below` do **Minecraft gốc** ghi (hàm `forceSendPlayerSupportBlocks`, mỗi 10 giây với người chơi đang bay hoặc lơ lửng). Chỉ là thông tin, không phải lỗi; Crossplay Host ẩn dòng này khỏi nhật ký. Nếu thấy nó lặp lại khi người chơi đứng trên mặt đất kèm dòng `Can't keep up!`, server đang lag: giảm tầm nhìn hoặc tăng RAM.
 - Bấm **Khởi động lại** nhiều lần liên tiếp chỉ có lần đầu được xử lý, các lần trùng bị bỏ qua (có ghi trong log). Lệnh **Mở server** khi server đang tắt dở sẽ bị từ chối; hãy đợi trạng thái về "Chưa mở".
 
+## Mod chạy chung PC + điện thoại
+- Đã chạy thật trên Fabric 26.3: Right Click Harvest (kèm JamLib), Terralith (kèm Lithostitched) cùng Geyser-Fabric + Hydraulic; một người chơi PC **không cài mod nào** qua được bước đăng nhập (chưa vào thử trong game). Modrinth đánh dấu JamLib là "máy chơi bắt buộc" nhưng server vẫn nhận client không có nó; app không tự thêm thư viện phụ thuộc vào gói máy chơi.
+- Terralith chỉ tác động lên **phần thế giới chưa được tạo**. Điện thoại không có biome tuỳ chỉnh của Java nên màu cỏ/nước/sương có thể khác (chưa kiểm tra bằng client Bedrock thật).
+- Mod đổi luật chơi theo cách client cần biết (giao diện mới, khối/vật phẩm mới) vẫn không hiện đúng trên điện thoại.
+
 ## Chạy 24/7
 - Chỉ chạy được khi **máy tính bật suốt**. Chạy khi mở Windows dùng khoá Registry `HKCU\...\Run`, nên cần **đăng nhập** Windows (không chạy ở màn hình đăng nhập). Chưa có chế độ Windows Service.
 - Phát hiện treo bằng cách ping status Java (TCP 25565) mỗi 30 giây, hỏng 6 lần liên tiếp mới buộc dừng; **buộc dừng không lưu world** nên có thể mất vài phút dữ liệu gần nhất (Paper tự lưu định kỳ).

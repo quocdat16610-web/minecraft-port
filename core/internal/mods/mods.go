@@ -33,6 +33,8 @@ var managedSlugs = map[string]bool{"geyser": true, "floodgate": true, "viafabric
 // Suggested: gợi ý đã kiểm tra có bản Fabric trên Modrinth (12/2026).
 var Suggested = map[string][]Suggestion{
 	"server": {
+		{"rightclickharvest", "Right Click Harvest", "Chuột phải để thu hoạch cây trồng và tự trồng lại. Chạy phía server: PC và điện thoại đều dùng được, không cần cài thêm"},
+		{"terralith", "Terralith", "Gần 100 biome mới cho thế giới MỚI (khu đã khám phá không đổi). Khối vẫn là khối gốc nên điện thoại vào được; màu cỏ/nước có thể khác trên điện thoại"},
 		{"lithium", "Lithium", "Tối ưu server, giảm lag. Không cần cài ở máy chơi"},
 		{"ferrite-core", "FerriteCore", "Giảm RAM dùng"},
 	},
