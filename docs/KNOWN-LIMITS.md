@@ -36,6 +36,11 @@
 - **TLauncher:** nút "Cài Fabric cho TLauncher" ghi profile `fabric-loader-…` vào `%APPDATA%\.minecraft\versions` (giống trình cài Fabric chính thức) và "Chép mod" ghi vào `%APPDATA%\.minecraft\mods`. **Chưa thử với TLauncher thật.** Nếu TLauncher của bạn dùng thư mục game khác, hãy chép tay từ file zip. Thêm nữa, TLauncher có thể không hiện phiên bản tự thêm; khi đó cài Fabric bằng trình cài chính thức tại fabricmc.net.
 - Mod chỉ cài ở máy chơi mà server không có (vd. Sodium) vào được server Fabric lẫn Paper. Mod bắt buộc có ở cả hai phía thì người chơi PC thiếu mod sẽ bị từ chối khi vào.
 
+## Độ trễ và playit miễn phí
+- Theo mã nguồn playit-agent 2.1.0: đổi vùng của agent (`agents/routing/set`) trả lỗi `RequiresPremium`, tạo tunnel theo vùng trả lỗi `RegionRequiresPlayitPremium`. Gói miễn phí không chọn được vùng nên app **không thể giảm ping của đường playit**.
+- Nút **Đo độ trễ** ping tới địa chỉ công cộng của chính tunnel từ máy bạn (khách → playit → máy bạn → khách). Con số này cho biết nửa phía máy bạn (≈ một nửa vòng đo); ping người chơi còn cộng thêm đường từ nhà họ tới playit. Nếu router chặn tự kết nối vào địa chỉ công cộng của mình, phép đo qua tunnel sẽ báo "không đo được". Chưa thử với tunnel playit thật; phần Judge/đo ping được kiểm thử trên server cục bộ và server giả.
+- Bộ cờ JVM lấy từ API PaperMC (`java.flags.recommended`), lọc chỉ giữ cờ `-XX` hợp lệ, bỏ `AlwaysPreTouch`. Chỉ áp dụng cho Paper trên máy tính (không dùng cho Fabric và Android). Ưu tiên tiến trình "Above Normal" chỉ có trên Windows, chưa thử trên Windows thật.
+
 ## Thư mục dữ liệu
 - Tìm dữ liệu cũ bằng cách quét tối đa 3 cấp thư mục (giới hạn 4 giây) trong: cạnh thư mục exe, Downloads/Desktop/Documents và gốc ổ C–G. Để ở nơi khác thì chép tay thư mục `CrossplayHost-data` hoặc tạo file `datadir.txt` cạnh exe chứa đường dẫn đầy đủ.
 - Chọn dữ liệu cũ sẽ **tự khởi động lại app** (server đang chạy được lưu và tắt trước). Đã thử bằng giả lập trên Linux (bản mới ở thư mục khác → tìm thấy → khởi động lại → dùng đúng cài đặt cũ, một tiến trình). Chưa thử trên Windows thật.

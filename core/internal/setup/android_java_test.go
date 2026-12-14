@@ -44,3 +44,13 @@ func TestUntarXZ(t *testing.T) {
 		t.Errorf("env: %s", env)
 	}
 }
+
+func TestSafeJVMFlags(t *testing.T) {
+	in := []string{"-XX:+UseG1GC", "-XX:G1HeapRegionSize=8M", "-XX:+AlwaysPreTouch", "-XX:MaxTenuringThreshold=1",
+		"-jar", "-Dfoo=bar", "-XX:+UseG1GC; rm -rf /", "-XX:OnOutOfMemoryError=reboot now", "-Xmx999G", "-XX:+UnlockExperimentalVMOptions"}
+	got := strings.Join(SafeJVMFlags(in), " ")
+	want := "-XX:+UseG1GC -XX:G1HeapRegionSize=8M -XX:MaxTenuringThreshold=1 -XX:+UnlockExperimentalVMOptions"
+	if got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}

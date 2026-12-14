@@ -234,3 +234,28 @@ func TestDiagnose(t *testing.T) {
 		t.Error("không được chẩn đoán bừa")
 	}
 }
+
+func TestPingJavaRTT(t *testing.T) {
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		buf := make([]byte, 256)
+		c.Read(buf)
+		c.Write([]byte(`\x00{"version":{"name":"x"}}`))
+		c.Read(buf)                       // gói ping
+		time.Sleep(40 * time.Millisecond) // giả lập độ trễ đường đi
+		c.Write([]byte{9, 0x01, 0, 0, 0, 0, 0, 0, 0x2a, 0x2a})
+	}()
+	d, err := PingJavaRTT(ln.Addr().String(), 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d < 35*time.Millisecond || d > 400*time.Millisecond {
+		t.Errorf("RTT = %v, mong ~40ms", d)
+	}
+}

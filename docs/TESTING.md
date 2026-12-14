@@ -171,3 +171,12 @@ Ghi kết quả từng bước: ✅ đạt / ❌ lỗi (chụp màn hình + tab 
 |---|---|---|
 | H11 | Chạy server trên điện thoại bằng APK mới | Không còn lỗi "Unsupported Java detected (25.0.6-internal)"; log có `Done (` |
 | H12 | Server tắt ngay khi mở (vd. đặt RAM quá lớn) | Thử lại 1 lần rồi dừng, thông báo lỗi nêu nguyên nhân bằng tiếng Việt, không lặp 5–7 lần |
+
+## O. Độ trễ
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| O1 | Server đang chạy, chế độ LAN → bấm 📶 Đo độ trễ | "Server phản hồi nhanh (… ms trên máy này)" |
+| O2 | Chế độ playit, tunnel Java đã có địa chỉ → Đo độ trễ | Hiện số ms qua tunnel và nhận xét tốt / chấp nhận / chậm. So với ping bạn bè thấy trong danh sách server |
+| O3 | Server đang lag (nhiều người, tầm nhìn cao) → Đo | Kết luận "lag đến từ chính server", kèm gợi ý giảm tầm nhìn |
+| O4 | Nhật ký Server khi mở | Có dòng "Dùng 15 tham số JVM khuyến nghị của PaperMC…". Server khởi động bình thường |
+| O5 | Windows: Task Manager → java.exe và playit | Mức ưu tiên (Priority) là "Above normal" |

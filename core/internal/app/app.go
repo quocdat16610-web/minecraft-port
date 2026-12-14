@@ -394,6 +394,10 @@ func (a *App) prepareAndStart(s Settings) {
 	opts := server.Options{Dir: a.ServerDir, Java: java, Jar: jar, RAMMB: s.RAMMB, Props: props,
 		Fabric:    s.ServerType == "fabric",
 		GeyserCfg: server.GeyserConfig{ServerName: s.Motd, Motd: s.Motd, Fabric: s.ServerType == "fabric"}}
+	if runtime.GOOS != "android" && s.ServerType != "fabric" && len(info.Flags) > 0 {
+		opts.JVMFlags = info.Flags // cờ GC do PaperMC khuyến nghị: ít khựng (GC pause) hơn cấu hình chung
+		a.SrvLog.Addf("[Crossplay] Dùng %d tham số JVM khuyến nghị của PaperMC cho %s.", len(info.Flags), info.Version)
+	}
 	if runtime.GOOS == "android" {
 		opts.Env = setup.AndroidJavaEnv(java, a.Base)
 		opts.ExtraFlags = []string{"-Djava.io.tmpdir=" + filepath.Join(a.Base, "tmp"),

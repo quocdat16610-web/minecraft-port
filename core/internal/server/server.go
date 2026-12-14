@@ -56,6 +56,7 @@ type Options struct {
 	GeyserCfg  GeyserConfig
 	ExtraFlags []string
 	Fabric     bool     // server Fabric (mod) thay vì Paper (plugin)
+	JVMFlags   []string // tham số GC do PaperMC khuyến nghị; rỗng = dùng cấu hình G1 mặc định của app
 	Env        []string // biến môi trường thêm (Android: LD_LIBRARY_PATH, TMPDIR…)
 }
 
@@ -159,10 +160,14 @@ func (s *Server) Start(o Options) error {
 		s.mu.Unlock()
 	}
 
-	args := []string{"-Xms512M", fmt.Sprintf("-Xmx%dM", o.RAMMB),
-		"-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200",
-		"-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
-		"-Dterminal.jline=false", "-Dterminal.ansi=false"}
+	args := []string{"-Xms512M", fmt.Sprintf("-Xmx%dM", o.RAMMB)}
+	if len(o.JVMFlags) > 0 {
+		args = append(args, o.JVMFlags...)
+	} else {
+		args = append(args, "-XX:+UseG1GC", "-XX:+ParallelRefProcEnabled", "-XX:MaxGCPauseMillis=200")
+	}
+	args = append(args, "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
+		"-Dterminal.jline=false", "-Dterminal.ansi=false")
 	args = append(args, o.ExtraFlags...)
 	args = append(args, "-jar", filepath.Base(o.Jar), "--nogui")
 	cmd := exec.Command(o.Java, args...)
@@ -423,9 +428,20 @@ func (s *Server) Kill() {
 
 // PingJava kiểm tra server Java trả lời lệnh status (TCP) – dùng để phát hiện server treo.
 func PingJava(addr string, timeout time.Duration) error {
+	_, err := pingJava(addr, timeout, false)
+	return err
+}
+
+// PingJavaRTT làm giống danh sách server của Minecraft: status rồi gói ping/pong. Trả về thời gian ping→pong
+// (đúng con số người chơi thấy ở cột "ping"; qua tunnel là cả đường khách → máy chủ tunnel → máy bạn → quay lại).
+func PingJavaRTT(addr string, timeout time.Duration) (time.Duration, error) {
+	return pingJava(addr, timeout, true)
+}
+
+func pingJava(addr string, timeout time.Duration, pong bool) (time.Duration, error) {
 	c, err := net.DialTimeout("tcp", addr, timeout)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(timeout))
@@ -449,21 +465,38 @@ func PingJava(addr string, timeout time.Duration) error {
 	pkt := append(vi(len(hs)), hs...)
 	pkt = append(pkt, 0x01, 0x00) // status request
 	if _, err := c.Write(pkt); err != nil {
-		return err
+		return 0, err
 	}
 	buf := make([]byte, 4096)
 	var got []byte
-	for len(got) < 8192 {
+	for !strings.Contains(string(got), `"version"`) {
+		if len(got) > 16384 {
+			return 0, errors.New("phản hồi status không hợp lệ")
+		}
 		n, err := c.Read(buf)
 		got = append(got, buf[:n]...)
-		if strings.Contains(string(got), `"version"`) {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("không có phản hồi status: %w", err)
+		if err != nil && !strings.Contains(string(got), `"version"`) {
+			return 0, fmt.Errorf("không có phản hồi status: %w", err)
 		}
 	}
-	return errors.New("phản hồi status không hợp lệ")
+	if !pong {
+		return 0, nil
+	}
+	// gói ping (id 0x01 + 8 byte) → server trả pong có cùng 8 byte
+	payload := []byte{0, 0, 0, 0, 0, 0, 0x2a, 0x2a}
+	t0 := time.Now()
+	if _, err := c.Write(append([]byte{9, 0x01}, payload...)); err != nil {
+		return 0, err
+	}
+	for {
+		n, err := c.Read(buf)
+		if n > 0 && strings.Contains(string(buf[:n]), string(payload)) {
+			return time.Since(t0), nil
+		}
+		if err != nil {
+			return 0, fmt.Errorf("không nhận được pong: %w", err)
+		}
+	}
 }
 
 // RefreshPlayers gửi "list" (kết quả được đọc trong inspect, không hiện ra log).

@@ -38,6 +38,14 @@ Một nút bấm để bạn bè dùng **Minecraft Java (TLauncher)** và **Mine
 - **Bedrock:** chọn "Bedrock", nhập gamertag Xbox, không cần dấu chấm. Trong game, tên họ có dấu chấm ở đầu, ví dụ `.TenXbox`.
 - **OP / Kick:** dùng ngay trong danh sách người online.
 
+## Ping cao khi dùng playit miễn phí – nên làm gì
+Ping của bạn bè = đường từ nhà họ → máy chủ playit + đường từ máy chủ playit → máy bạn. **Gói playit miễn phí không cho chọn vùng đặt tunnel hay đổi đường kết nối của agent** (đó là tính năng trả phí của playit), nên app không đổi được phần này. Cái bạn làm được:
+1. Vào tab Mạng → bấm **📶 Đo độ trễ**. App cho biết lag là do **mạng playit** hay do **chính server**, kèm gợi ý phù hợp.
+2. Nếu đường playit chậm: máy host dùng **dây mạng** thay vì Wi-Fi; tắt VPN và các chương trình đang tải nặng.
+3. Bạn bè ở **cùng khu vực** với bạn: dùng chế độ **Khác mạng – mở port** (kết nối thẳng, thường ping thấp hơn); cùng nhà thì dùng **Cùng mạng (LAN)**.
+4. Nếu lag đến từ server (TPS dưới 18): giảm **Tầm nhìn** xuống 6, cho server thêm RAM, đừng vừa host vừa chạy chương trình nặng.
+- Từ bản này server dùng bộ tham số JVM **do chính PaperMC khuyến nghị cho từng phiên bản** (ít khựng hơn) và trên Windows được ưu tiên CPU cao hơn bình thường, nên đỡ giật khi bạn vừa host vừa chơi trên cùng máy.
+
 ## Nâng cấp lên bản mới mà không mất world và tunnel playit
 Mọi dữ liệu (world, cài đặt, khoá playit, mod…) nằm trong thư mục `CrossplayHost-data` **cạnh `CrossplayHost.exe`**. Giải nén bản mới sang thư mục khác thì thư mục này không đi theo, nên server trông như "mới tinh" và playit đòi liên kết lại (tunnel cũ gắn với khoá cũ).
 

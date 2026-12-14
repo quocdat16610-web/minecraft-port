@@ -534,6 +534,7 @@ func (a *App) routes(mux *http.ServeMux, au *auth) {
 		a.NetLog.Addf("Đã cài Fabric cho TLauncher: %s", id)
 		writeJSON(w, map[string]string{"id": id})
 	}))
+	mux.HandleFunc("/api/latency", post(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.MeasureLatency()) }))
 	mux.HandleFunc("/api/restart", post(func(w http.ResponseWriter, r *http.Request) { go a.Restart(); ok(w) }))
 	mux.HandleFunc("/api/plugins", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"installed": a.Plugins.List(), "suggested": plugins.Suggested,

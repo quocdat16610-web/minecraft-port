@@ -15,11 +15,15 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const createNoWindow = 0x08000000
+const (
+	createNoWindow      = 0x08000000
+	aboveNormalPriority = 0x00008000 // ABOVE_NORMAL_PRIORITY_CLASS
+)
 
 // HideWindow: tiến trình con (Java, playit) không bật cửa sổ console riêng.
 func HideWindow(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
+	// Ưu tiên cao hơn bình thường: server/tunnel không bị giật khi máy vừa host vừa chơi game hay chạy chương trình khác.
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow | aboveNormalPriority}
 }
 
 // KillChildrenOnExit: đóng cửa sổ Crossplay Host thì mọi tiến trình con cũng tắt theo.

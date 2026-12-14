@@ -50,6 +50,21 @@ type VersionInfo struct {
 	Stable    bool   `json:"stable"`    // Paper đã có bản STABLE
 	Geyser    bool   `json:"geyser"`    // nằm trong danh sách Geyser hỗ trợ
 	JavaMajor int    `json:"javaMajor"` // Java tối thiểu
+	// Flags: tham số JVM do PaperMC khuyến nghị cho phiên bản này (đã lọc an toàn); rỗng nếu không có.
+	Flags []string `json:"-"`
+}
+
+var jvmFlagRe = regexp.MustCompile(`^-XX:[+-]?[A-Za-z0-9_]+(=[A-Za-z0-9_.]+)?$`)
+
+// SafeJVMFlags chỉ giữ các cờ -XX hợp lệ và bỏ AlwaysPreTouch (chiếm sẵn toàn bộ RAM, làm máy yếu nặng và khởi động chậm).
+func SafeJVMFlags(in []string) []string {
+	var out []string
+	for _, f := range in {
+		if jvmFlagRe.MatchString(f) && !strings.Contains(f, "AlwaysPreTouch") {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 func (v VersionInfo) Usable() bool { return v.Stable && v.Geyser }
@@ -114,6 +129,9 @@ type paperVersionEntry struct {
 			Version struct {
 				Minimum int `json:"minimum"`
 			} `json:"version"`
+			Flags struct {
+				Recommended []string `json:"recommended"`
+			} `json:"flags"`
 		} `json:"java"`
 	} `json:"version"`
 	Builds []int `json:"builds"`
@@ -166,7 +184,7 @@ func Versions() ([]VersionInfo, error) {
 		if jm == 0 {
 			jm = 21
 		}
-		out = append(out, VersionInfo{Version: id, JavaMajor: jm, Geyser: gerr != nil || inGeyser[id]})
+		out = append(out, VersionInfo{Version: id, JavaMajor: jm, Geyser: gerr != nil || inGeyser[id], Flags: SafeJVMFlags(e.Version.Java.Flags.Recommended)})
 	}
 	sort.Slice(out, func(i, j int) bool { return CmpVersion(out[i].Version, out[j].Version) > 0 })
 	// Kiểm tra kênh STABLE cho vài bản mới nhất (các bản cũ hơn chắc chắn đã ổn định).
